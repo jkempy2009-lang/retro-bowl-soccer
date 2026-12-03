@@ -1,0 +1,95 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0d1220; color: #eef; font-family: 'Press Start 2P', monospace; font-size: 11px; -webkit-user-select: none; user-select: none; }
+button { font-family: inherit; font-size: 10px; background: #1f2a44; color: #fff; border: 2px solid #000; box-shadow: 0 3px 0 #000; padding: 9px 12px; cursor: pointer; margin: 2px; }
+button:hover { background: #2c3c62; }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.big { font-size: 15px; padding: 16px 30px; min-width: 260px; display: block; margin: 12px auto; background: #2f8f3a; }
+button.big:hover { background: #3aa847; }
+button.go { background: #2f8f3a; }
+button.warn { background: #8f2f2f; }
+button.gold { background: #a88d10; }
+button.small { font-size: 9px; padding: 6px 9px; }
+.hidden { display: none !important; }
+#app { max-width: 1000px; margin: 0 auto; min-height: 100%; position: relative; }
+.screen { display: none; padding: 12px; }
+.screen.active { display: block; }
+
+/* title */
+#title { text-align: center; padding-top: 12vh; }
+.logo { font-size: 44px; color: #fff; text-shadow: 4px 4px 0 #000, 0 0 30px #3aa84788; letter-spacing: 2px; }
+.logo b { color: #f2d024; }
+.logo .ball { font-size: 36px; }
+.sub { margin-top: 18px; color: #9fe; font-size: 10px; line-height: 1.6; }
+.menu { margin-top: 50px; }
+.foot { margin-top: 40px; color: #778; font-size: 9px; }
+
+/* pick */
+h2 { font-size: 16px; color: #f2d024; text-align: center; margin: 10px 0 16px; }
+.diff { text-align: center; margin-bottom: 14px; font-size: 10px; }
+.diff button.on, #tabs button.on { background: #a88d10; }
+.clubgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.club { display: flex; align-items: center; gap: 10px; padding: 10px; background: #161f35; border: 2px solid #000; cursor: pointer; text-align: left; box-shadow: 0 3px 0 #000; margin: 0; }
+.club:hover { background: #22304f; }
+.crest { width: 26px; height: 32px; flex: none; border: 2px solid #000; position: relative; clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
+.crest.sm { width: 14px; height: 17px; border-width: 1px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+.club .nm { font-size: 9px; line-height: 1.5; }
+.stars { color: #f2d024; letter-spacing: -1px; font-family: sans-serif; font-size: 13px; }
+.stars .off { color: #3a4058; }
+
+/* hub */
+#hubHead { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; background: #161f35; border: 2px solid #000; padding: 10px; }
+#hubHead .ttl { font-size: 13px; flex: 1; min-width: 200px; line-height: 1.6; }
+.stat { text-align: center; font-size: 8px; color: #9ab; line-height: 1.8; }
+.stat b { display: block; font-size: 13px; color: #fff; }
+.bar { width: 70px; height: 8px; background: #000; border: 1px solid #444; margin: 3px auto 0; }
+.bar i { display: block; height: 100%; }
+#tabs { display: flex; flex-wrap: wrap; margin: 8px 0; }
+#tabs button { flex: 1; min-width: 90px; font-size: 9px; }
+#tabBody { background: #121a2d; border: 2px solid #000; padding: 12px; min-height: 360px; }
+.card { background: #161f35; border: 2px solid #000; padding: 12px; margin-bottom: 10px; }
+.card h3 { margin: 0 0 10px; font-size: 11px; color: #f2d024; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > .card { flex: 1; min-width: 260px; }
+.vs { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; margin: 8px 0 14px; text-align: center; line-height: 1.6; }
+.vs .crest { width: 40px; height: 48px; margin: 0 auto 6px; }
+.muted { color: #889; font-size: 9px; line-height: 1.7; }
+.good { color: #7CFC00; } .bad { color: #ff5050; } .gold { color: #f2d024; }
+table { width: 100%; border-collapse: collapse; font-size: 9px; }
+th { text-align: left; color: #9ab; font-weight: normal; padding: 5px 4px; border-bottom: 2px solid #000; }
+td { padding: 5px 4px; border-bottom: 1px solid #222b44; }
+tr.me td { background: #2a3a1e; color: #fff; }
+tr.zone-cl td:first-child { border-left: 3px solid #3b7bff; }
+tr.zone-el td:first-child { border-left: 3px solid #ff9b2f; }
+tr.zone-rel td:first-child { border-left: 3px solid #ff3b3b; }
+td.num, th.num { text-align: right; }
+.form span { display: inline-block; width: 12px; height: 12px; line-height: 12px; text-align: center; font-size: 7px; margin-right: 1px; color: #000; }
+.form .W { background: #7CFC00; } .form .D { background: #bbb; } .form .L { background: #ff5050; }
+.pos { display: inline-block; width: 34px; text-align: center; padding: 2px 0; font-size: 8px; color: #000; }
+.pos.GK { background: #f2a900; } .pos.DEF { background: #59b4e6; } .pos.MID { background: #7CFC00; } .pos.FWD { background: #ff6b6b; }
+.inj { color: #ff5050; }
+.xi { color: #f2d024; }
+.facility { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lvl i { display: inline-block; width: 12px; height: 10px; margin-right: 2px; background: #2a3150; border: 1px solid #000; }
+.lvl i.on { background: #7CFC00; }
+
+/* match */
+#matchScreen { padding: 0; }
+.canvasWrap { width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 60px); margin: 0 auto; }
+canvas#pitch { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; touch-action: none; }
+.matchBar { display: flex; justify-content: center; gap: 6px; padding: 6px; flex-wrap: wrap; }
+
+/* modal */
+#modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 10px; }
+.modalBox { background: #161f35; border: 3px solid #000; box-shadow: 0 0 0 2px #f2d024; padding: 18px; max-width: 640px; width: 100%; max-height: 92vh; overflow: auto; line-height: 1.7; }
+.modalBox h2 { margin-top: 0; }
+.modalBox .score { font-size: 22px; text-align: center; margin: 6px 0 12px; }
+.modalBox .answers button { display: block; width: 100%; text-align: left; margin: 6px 0; line-height: 1.6; }
+#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #000; border: 2px solid #f2d024; padding: 10px 16px; z-index: 20; font-size: 10px; }
+
+@media (max-width: 600px) {
+  .logo { font-size: 26px; }
+  #tabs button { min-width: 70px; font-size: 8px; padding: 8px 4px; }
+  table { font-size: 8px; }
+  .hide-sm { display: none; }
+}

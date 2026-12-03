@@ -1,91 +1,72 @@
-
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        
-      <link rel="icon" sizes="192x192" href="img/icon.jpg">
-      <link rel="shortcut icon" href="img/icon.jpg" type="image/x-icon"/>
-      <link rel="apple-touch-icon" href="img/icon.jpg" type="image/x-icon"/>
-        
-        <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">  
-        <title>Retro Bowl | 3kh0</title>
-        
-   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-   <meta content="https://3kh0.github.io/retro-bowl" property="og:url" />
-   <meta content="img/icon.jpg" property="og:image" />
-   <meta content="#000000" data-react-helmet="true" name="theme-color" />
-   <meta name="title" content="3kh0.github.io">
-   <meta name="description" content="Retro Bowl is an American style football game created by New Star Games. Are you ready to manage your dream team into victory? Be the boss of your NFL franchise, expand your roster, take care of your press duties to keep your team and fans happy.">
-   <meta name="keywords" content="games, ad blocker, trolls, unblocked games, web games, online games, fun, tags">
-   <meta name="robots" content="index, follow">
-   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-   <meta name="language" content="English">
-   <meta name="revisit-after" content="1 days">
-   <meta name="author" content="3kh0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0d1220" />
+  <meta http-equiv="Cache-Control" content="no-cache" />
+  <title>Retro Prem</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
+</head>
+<body>
+  <div id="app">
+    <!-- title -->
+    <section id="title" class="screen active">
+      <div class="logo"><span class="ball">⚽</span> RETRO <b>PREM</b></div>
+      <div class="sub">A pixel football management game · 2026-27 season</div>
+      <div class="menu">
+        <button id="btnContinue" class="big hidden">CONTINUE</button>
+        <button id="btnNew" class="big">NEW GAME</button>
+      </div>
+      <div class="foot">38 rounds · no play-offs · most points wins<br><br>build v6 · no wages · contracts · facilities to level 10</div>
+    </section>
 
-        <!-- Set the background colour of the document -->
-        <style>
-            body {
-              background: #0;
-              margin: 0px;
-              padding: 0px;
-              border: 0px;
-            }
-            canvas {
-                      image-rendering: optimizeSpeed;
-                      -webkit-interpolation-mode: nearest-neighbor;
-                      -ms-touch-action: none;
-                      margin: 0px;
-                      padding: 0px;
-                      border: 0px;
-            }
-            :-webkit-full-screen #canvas {
-                 width: 100%;
-                 height: 100%;
-            }
-            div.gm4html5_div_class
-            {
-              margin: 0px;
-              padding: 0px;
-              border: 0px;
-            }
-            /* START - Login Dialog Box */
-            div.gm4html5_login
-            {
-                 padding: 20px;
-                 position: absolute;
-                 border: solid 2px #000000;
-                 background-color: #404040;
-                 color:#00ff00;
-                 border-radius: 15px;
-                 box-shadow: #101010 20px 20px 40px;
-            }
-            div.gm4html5_cancel_button
-            {
-                 float: right;
-            }
-            div.gm4html5_login_button
-            {
-                 float: left;
-            }
-            div.gm4html5_login_header
-            {
-                 text-align: center;
-            }
-            .game{
-                 margin-left: auto;
-                 margin-right: auto;
-            }
-            /* END - Login Dialog Box */
-            :-webkit-full-screen {
-               width: 100%;
-               height: 100%;
-            }
-        </style>
-    </head>
+    <!-- club pick -->
+    <section id="pick" class="screen">
+      <h2>CHOOSE YOUR CLUB</h2>
+      <div class="diff">DIFFICULTY:
+        <button data-diff="easy">EASY</button><button data-diff="normal" class="on">NORMAL</button><button data-diff="hard">HARD</button>
+      </div>
+      <div id="clubGrid" class="clubgrid"></div>
+      <button id="btnPickBack" class="small">BACK</button>
+    </section>
 
-    <body>
-        <h1>Retro Bowl</h1>
-        <iframe class="game" width="960" height="540" scrolling="no" frameborder="0" allowtransparency="true" src="https://zayaruzostreetorgan.com/uploads/5/5/6/7/5567194/custom_themes/226112567625258737/files/index.html"></iframe>
-    </body>
+    <!-- hub -->
+    <section id="hub" class="screen">
+      <header id="hubHead"></header>
+      <nav id="tabs">
+        <button data-tab="home" class="on">HOME</button>
+        <button data-tab="squad">SQUAD</button>
+        <button data-tab="transfers">TRANSFERS</button>
+        <button data-tab="facilities">FACILITIES</button>
+        <button data-tab="table">TABLE</button>
+        <button data-tab="fixtures">FIXTURES</button>
+        <button data-tab="club">CLUB</button>
+      </nav>
+      <main id="tabBody"></main>
+    </section>
+
+    <!-- match -->
+    <section id="matchScreen" class="screen">
+      <div class="canvasWrap"><canvas id="pitch" width="960" height="540"></canvas></div>
+      <div class="matchBar">
+        <button id="btnSimAttack">SIM ATTACK</button>
+        <button id="btnSimRest">SIM REST OF MATCH</button>
+        <button id="btnSound">SOUND: ON</button>
+      </div>
+    </section>
+
+    <!-- modal -->
+    <div id="modal" class="hidden"><div class="modalBox" id="modalBox"></div></div>
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <script src="js/data.js?v=6"></script>
+  <script src="js/league.js?v=6"></script>
+  <script src="js/match.js?v=6"></script>
+  <script src="js/ui.js?v=6"></script>
+</body>
 </html>
