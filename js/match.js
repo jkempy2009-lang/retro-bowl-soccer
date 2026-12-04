@@ -186,8 +186,8 @@ var Match = (function () {
     var press = L.perk(G, "f_press") ? 0.94 : 1;
     def.forEach(function (d) { d.rating = dr + L.rand(-4, 4); d.speed = (5.55 + (d.rating - 70) * 0.05) * M.diff.def * (d.role === "def" ? 1 : 0.93) * press; });
     gk.speed = 4.2 + (dr - 70) * 0.03;
-    var fit = 1 + L.FAC.speed(G.facilities.fitness || 1);
-    att.forEach(function (a) { a.rating = a.ref.eff || a.ref.ovr; a.speed = (6.1 + (a.rating - 70) * 0.06) * fit; a.face = 1; });
+    var fit = 1 + L.FAC.speed(G.facilities.fitness || 1) + L.pe(G, "speed");
+    att.forEach(function (a) { a.rating = a.ref.eff || a.ref.ovr; a.speed = (6.1 + (a.rating - 70) * 0.06) * fit * (L.hasT(a.ref, "speedster") ? 1.08 : 1); a.face = 1; });
     M.P = {
       att: att, def: def, gk: gk, carrier: att[0], counter: counter,
       ball: { x: att[0].x + 0.6, y: att[0].y, z: 0, vx: 0, vy: 0, vz: 0, owner: att[0], lastKicker: null, kickT: 0, shot: false, gkRolled: false },
@@ -233,6 +233,7 @@ var Match = (function () {
       var D = Math.hypot(PL - c.x, ty - c.y);
       ty = clamp(ty, POST_L - 3, POST_R + 3);
       var shotSkill = 1 - L.FAC.shotSkill(G.facilities.finishing || 1);
+      if (L.hasT(c.ref, "clinical")) shotSkill *= 0.7;
       var angS = Math.atan2(ty - c.y, PL + 1 - c.x) + (0.01 + (96 - rating) * 0.0016) * (1 + D / 25) * shotSkill * gaussish();
       var v = 24 + (rating - 70) * 0.12;
       var T = D / v, h = 0.7 + Math.abs(gaussish()) * (0.25 + D * 0.025 + Math.max(0, 88 - rating) * 0.02);
@@ -248,7 +249,7 @@ var Match = (function () {
         tx = best.x + best.vx * lead; ty = best.y + best.vy * lead; d = Math.hypot(tx - c.x, ty - c.y);
         b.receiver = best;
       }
-      var err = (0.012 + (96 - rating) * 0.0018) * (1 + d / 30);
+      var err = (0.012 + (96 - rating) * 0.0018) * (1 + d / 30) * (L.hasT(c.ref, "playmaker") ? 0.7 : 1);
       var ang = Math.atan2(ty - c.y, tx - c.x) + err * gaussish();
       var dd = d * (1 + err * 0.8 * gaussish());
       var loft = d > LOFT_DIST;

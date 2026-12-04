@@ -33,6 +33,7 @@
   function formHtml(f) { return '<span class="form">' + f.map(function (r) { return '<span class="' + r + '">' + r + "</span>"; }).join("") + "</span>"; }
   function club(id) { return L.clubById(G, id); }
   function roleOf(p) { return p.role || p.pos; }
+  function traitIcons(p) { return (p.traits || []).map(function (k) { var t = L.TRAITS[k]; return '<span class="trait" title="' + esc(t.label + ": " + t.desc) + '">' + t.icon + "</span>"; }).join(""); }
   function badge(p) { var r = roleOf(p), g = (L.ROLES[r] || { group: p.pos }).group; return '<span class="pos ' + g + '" title="' + esc((L.ROLES[r] || {}).name || r) + '">' + r + "</span>"; }
   function contractCell(p) {
     var yrs = p.contract + (p.contract === 1 ? " yr" : " yrs");
@@ -76,10 +77,10 @@
 
   // ---------- hub ----------
   function renderHub() {
-    var c = club(G.clubId), pos = L.position(G, G.clubId), st = L.squadStrength(G.squad, G.morale);
+    var c = club(G.clubId), pos = L.position(G, G.clubId), st = L.strength(G, G.clubId);
     var played = G.table[G.clubId].p;
     $("hubHead").innerHTML = crest(c) +
-      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v9</span></div>" +
+      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v10</span></div>" +
       '<div class="stat">POS<b>' + (played ? ordinal(pos) : "-") + "</b></div>" +
       '<div class="stat">RATING<b>' + starHtml(L.stars((st.att + st.def) / 2)) + "</b></div>" +
       '<div class="stat">CC<b class="gold">' + G.cc + "</b></div>" +
@@ -90,7 +91,7 @@
       b.onclick = function () { tab = b.dataset.tab; renderHub(); };
     });
     var body = $("tabBody");
-    body.innerHTML = ({ home: tabHome, lineup: tabLineup, shop: tabShop, squad: tabSquad, transfers: tabTransfers, facilities: tabFacilities, table: tabTable, fixtures: tabFixtures, club: tabClub })[tab]();
+    body.innerHTML = ({ home: tabHome, lineup: tabLineup, shop: tabShop, manager: tabManager, squad: tabSquad, transfers: tabTransfers, facilities: tabFacilities, table: tabTable, fixtures: tabFixtures, club: tabClub })[tab]();
     bindTab();
   }
 
@@ -136,15 +137,15 @@
   }
 
   function tabSquad() {
-    var st = L.squadStrength(G.squad, G.morale, G.lineup), xiIds = {};
+    var st = L.squadStrength(G.squad, G.morale, G.lineup), xiIds = {}, team = L.strength(G, G.clubId);
     st.slots.forEach(function (sl) { xiIds[sl.p.id] = sl.role; });
     var list = G.squad.slice().sort(function (a, b) { return (L.ROLE_ORDER.indexOf(roleOf(a)) - L.ROLE_ORDER.indexOf(roleOf(b))) || (b.ovr - a.ovr); });
     var need = L.FAC.xpNeed(G.facilities.training);
-    var html = '<div class="card"><h3>SQUAD (' + G.squad.length + "/" + L.SQUAD_MAX + ")  ·  ATT " + st.att.toFixed(1) + "  ·  DEF " + st.def.toFixed(1) + "</h3>" +
+    var html = '<div class="card"><h3>SQUAD (' + G.squad.length + "/" + L.SQUAD_MAX + ")  ·  ATT " + team.att.toFixed(1) + "  ·  DEF " + team.def.toFixed(1) + "</h3>" +
       '<p class="muted"><span class="xi">●</span> = in your starting XI (set it on the LINEUP tab). Click MANAGE to coach, mentor, heal, retrain or sell a player.<br>Contracts in their final year can be renewed for CC. Unrenewed players leave for free at the end of the season.</p>' +
       "<table><tr><th></th><th>POS</th><th>NAME</th><th>RATING</th><th class='num'>OVR</th><th class='num hide-sm'>POT</th><th class='num'>AGE</th><th class='num hide-sm'>XP</th><th class='num'>GLS</th><th class='num'>CONTRACT</th><th></th></tr>";
     list.forEach(function (p) {
-      html += "<tr><td>" + (xiIds[p.id] ? '<span class="xi">●</span>' : "") + "</td><td>" + badge(p) + "</td><td>" + esc(p.name) +
+      html += "<tr><td>" + (xiIds[p.id] ? '<span class="xi">●</span>' : "") + "</td><td>" + badge(p) + "</td><td>" + esc(p.name) + " " + traitIcons(p) +
         (p.injured ? ' <span class="inj">✚' + p.injured + "</span>" : "") + (xiIds[p.id] && xiIds[p.id] !== roleOf(p) ? ' <span class="muted">(as ' + xiIds[p.id] + ")</span>" : "") + "</td><td>" + starHtml(L.stars(p.ovr)) + '</td><td class="num">' + p.ovr +
         '</td><td class="num hide-sm">' + p.pot + '</td><td class="num">' + p.age + '</td><td class="num hide-sm">' + p.xp + "/" + need + '</td><td class="num">' + (p.seasonGoals || 0) +
         '</td>' + contractCell(p) + '<td><button class="small" data-manage="' + p.id + '">MANAGE</button></td></tr>';
@@ -169,7 +170,7 @@
     var built = L.PERKS.filter(function (pk) { return L.perk(G, pk.key); }).length;
     var total = 0; Object.keys(L.FACILITIES).forEach(function (k) { total += G.facilities[k]; });
     var html = '<div class="card"><h3>FACILITIES · CC: ' + G.cc + "</h3><p class='muted'>" + Object.keys(L.FACILITIES).length + " facilities, each up to level " + L.FAC_MAX +
-      " (club total " + total + "/" + Object.keys(L.FACILITIES).length * L.FAC_MAX + "). Reaching certain levels unlocks one-off SPECIALIST UPGRADES with unique perks (" + built + "/" + L.PERKS.length + " built).</p>" +
+      " (club total " + total + "/" + Object.keys(L.FACILITIES).length * L.FAC_MAX + "). Levels 11-" + L.FAC_MAX + " are ELITE tiers. Reaching levels 4/5/8/12/18 unlocks one-off SPECIALIST UPGRADES (" + built + "/" + L.PERKS.length + " built).</p>" +
       '<div class="factabs">' + L.FAC_GROUPS.map(function (g, i) { return '<button data-fgroup="' + i + '" class="' + (i === facGroup ? "on" : "") + '">' + g.label + "</button>"; }).join("") + "</div>";
     L.FAC_GROUPS[facGroup].keys.forEach(function (k) {
       var f = L.FACILITIES[k], lv = G.facilities[k], lvl = "";
@@ -252,12 +253,12 @@
   // ---------- LINEUP ----------
   function rowOf(role) { return { ST: 0, LW: 0, RW: 0, AM: 1, LM: 2, CM: 2, RM: 2, DM: 3, LB: 4, CB: 4, RB: 4, GK: 5 }[role]; }
   function tabLineup() {
-    var st = L.squadStrength(G.squad, G.morale, G.lineup), f = L.FORMATIONS[st.formation];
+    var st = L.squadStrength(G.squad, G.morale, G.lineup), f = L.FORMATIONS[st.formation], team = L.strength(G, G.clubId);
     var html = '<div class="card"><h3>FORMATION</h3><div class="formations">' + Object.keys(L.FORMATIONS).map(function (k) {
       var F = L.FORMATIONS[k];
       return '<button data-form="' + k + '" class="' + (k === st.formation ? "on" : "") + '" title="' + esc(F.desc) + '">' + k + '<br><span class="muted">ATT ' + (F.att >= 0 ? "+" : "") + F.att + " · DEF " + (F.def >= 0 ? "+" : "") + F.def + "</span></button>";
     }).join("") + "</div><p class='muted'>" + esc(f.desc) + "</p>" +
-      "<p>Team: <b>ATT " + st.att.toFixed(1) + "</b> · <b>DEF " + st.def.toFixed(1) + "</b> · " +
+      "<p>Team: <b>ATT " + team.att.toFixed(1) + "</b> · <b>DEF " + team.def.toFixed(1) + "</b> <span class='muted'>(incl. facilities, upgrades, manager)</span> · " +
       (G.lineup.auto ? "<span class='good'>AUTO-PICK ON</span> (best XI chosen every match)" : "<span class='gold'>MANUAL</span> (injured players are covered automatically)") +
       ' <button class="small" data-act="autoxi">AUTO-PICK BEST XI</button></p></div>';
     // pitch
@@ -268,7 +269,7 @@
       if (!row.length) return;
       html += '<div class="prow">' + row.map(function (x) {
         var sl = x.sl, pen = L.familiarity(roleOf(sl.p), sl.role);
-        var opts = G.squad.slice().map(function (p) { return { p: p, e: p.ovr + L.familiarity(roleOf(p), sl.role) }; })
+        var opts = G.squad.slice().map(function (p) { return { p: p, e: L.slotEff(p, sl.role) }; })
           .sort(function (a, b) { return b.e - a.e; })
           .map(function (o) {
             return '<option value="' + o.p.id + '"' + (o.p.id === sl.p.id ? " selected" : "") + (o.p.injured ? " disabled" : "") + ">" +
@@ -284,6 +285,20 @@
     html += '<div class="card"><h3>BENCH</h3><p class="muted">' + bench.map(function (p) { return badge(p) + " " + esc(L.shortName(p.name)) + " " + p.ovr + (p.injured ? " <span class='inj'>✚" + p.injured + "</span>" : ""); }).join(" &nbsp; ") + "</p>" +
       "<p class='muted'>Rating shown is the player's rating in that position. Natural position: full rating · related position (e.g. CB at LB): -2 · same area: -4 · out of area: -9 · keeper swap: -25.</p></div>";
     return html;
+  }
+
+  // ---------- MANAGER ----------
+  function tabManager() {
+    var r = L.managerRating(G), max = L.MANAGER_SKILLS.length * L.MGR_MAX;
+    var title = r >= 50 ? "LEGENDARY" : r >= 35 ? "ELITE" : r >= 20 ? "EXPERIENCED" : r >= 8 ? "PROMISING" : "ROOKIE";
+    var html = '<div class="card"><h3>MANAGER · CC: ' + G.cc + "</h3><p>Manager rating <b class='gold'>" + r + "/" + max + "</b> · " + title + "</p><p class='muted'>Your own coaching skills. Each level costs more than the last.</p>";
+    L.MANAGER_SKILLS.forEach(function (sk) {
+      var lv = L.mgr(G, sk.key), bar = "";
+      for (var i = 1; i <= L.MGR_MAX; i++) bar += '<i class="' + (i <= lv ? "on" : "") + '"></i>';
+      html += '<div class="card facility"><div><b>' + esc(sk.label) + "</b> · LEVEL " + lv + "/" + L.MGR_MAX + '<br><span class="lvl">' + bar + "</span><br><span class='muted'>" + esc(sk.desc) + "</span></div>" +
+        (lv < L.MGR_MAX ? '<button class="gold" data-mgr="' + sk.key + '">TRAIN ' + L.mgrCost(G, sk.key) + " CC</button>" : "<span class='good'>MAX</span>") + "</div>";
+    });
+    return html + "</div>";
   }
 
   // ---------- CLUB SHOP ----------
@@ -311,6 +326,14 @@
     function btn(key, label, cost, note) { return '<button data-pa="' + key + '">' + label + " — <b class='gold'>" + cost + " CC</b><br><span class='muted'>" + note + "</span></button>"; }
     html += btn("train", "PRIVATE COACHING", L.trainCost(p), "+1 OVR now (up to potential). Once per player per round.");
     html += btn("mentor", "ELITE MENTOR", L.mentorCost(p), "+3 potential. Once per player per season.");
+    html += "</div><p><b>TRAITS</b> <span class='muted'>(" + (p.traits || []).length + "/" + L.MAX_TRAITS + " · each extra trait costs 50% more)</span></p><div class='traits'>";
+    Object.keys(L.TRAITS).forEach(function (k) {
+      var t = L.TRAITS[k], have = L.hasT(p, k), err = have ? null : L.traitBlocked(G, p, k);
+      if (!have && err && /Goalkeepers only|Not for goalkeepers/.test(err)) return;
+      html += '<div class="perk ' + (have ? "have" : "") + '"><div>' + t.icon + " <b>" + esc(t.label) + "</b><br><span class='muted'>" + esc(t.desc) + "</span></div>" +
+        (have ? "<span class='good'>LEARNT</span>" : '<button class="small gold" data-trait="' + k + '"' + (err ? ' disabled title="' + esc(err) + '"' : "") + ">" + L.traitCost(p, k) + " CC</button>") + "</div>";
+    });
+    html += "</div><div class='answers'>";
     if (p.injured) html += btn("heal", "RUSH BACK FROM INJURY", L.healCost(p), "Fit for the next match.");
     if (p.contract <= 1) html += '<button data-renewm="1">RENEW CONTRACT — <b class="gold">' + L.renewCost(p, G) + " CC</b><br><span class='muted'>+" + L.renewYears(p) + " years.</span></button>";
     var retr = L.ROLE_ORDER.filter(function (x) { return x !== r && ((x === "GK") === (r === "GK")); });
@@ -320,6 +343,9 @@
       "<p><button class='warn' id='sellBtn'>SELL FOR +" + L.sellValue(p, G) + " CC</button> <button id='mClose'>CLOSE</button></p>";
     modal(html);
     function done(err, okMsg) { if (err) toast(err); else { toast(okMsg); save(); } renderHub(); manage(id); }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-trait]"), function (b) {
+      b.onclick = function () { done(L.learnTrait(G, id, b.dataset.trait), "Learnt " + L.TRAITS[b.dataset.trait].label + "!"); };
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pa]"), function (b) {
       b.onclick = function () { var k = b.dataset.pa; done(L.playerAction(G, id, k), { train: "Private coaching: +1 OVR", mentor: "Elite mentor: +3 potential", heal: "Back to full fitness!" }[k]); };
     });
@@ -336,6 +362,9 @@
     var body = $("tabBody");
     Array.prototype.forEach.call(body.querySelectorAll("[data-act]"), function (b) { b.onclick = function () { act(b.dataset.act); }; });
     Array.prototype.forEach.call(body.querySelectorAll("[data-tabgo]"), function (b) { b.onclick = function () { tab = b.dataset.tabgo; renderHub(); }; });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-mgr]"), function (b) {
+      b.onclick = function () { var err = L.mgrUpgrade(G, b.dataset.mgr); if (err) toast(err); else { toast("Manager skill improved!"); save(); } renderHub(); };
+    });
     Array.prototype.forEach.call(body.querySelectorAll("[data-fgroup]"), function (b) { b.onclick = function () { facGroup = +b.dataset.fgroup; renderHub(); }; });
     Array.prototype.forEach.call(body.querySelectorAll("[data-perk]"), function (b) {
       b.onclick = function () { var err = L.buyPerk(G, b.dataset.perk); if (err) toast(err); else { toast("Specialist upgrade built!"); save(); } renderHub(); };
