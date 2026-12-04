@@ -67,8 +67,23 @@ var L = (function () {
     scouting: { label: "Scouting Network", desc: "Better players appear on the transfer list and in youth intakes." },
     academy:  { label: "Youth Academy",   desc: "More and better youth players come through every summer." },
     sportsci: { label: "Sports Science",  desc: "Older players decline more slowly and injuries are shorter." },
-    analysis: { label: "Analysis Room",   desc: "More attacking chances per match and more time on each attack." }
+    analysis: { label: "Analysis Room",   desc: "More attacking chances per match and more time on each attack." },
+    fitness:  { label: "Fitness Centre",  desc: "Your players run faster in matches and the team plays with more intensity." },
+    finishing: { label: "Shooting Academy", desc: "More accurate shots and better conversion of chances." },
+    gkcoach:  { label: "Goalkeeping School", desc: "Opponents convert fewer of their chances." },
+    recruitment: { label: "Recruitment Office", desc: "Cheaper signings and better prices when you sell." },
+    commercial: { label: "Commercial Department", desc: "Earn coaching credits from every match, home or away." },
+    fanzone:  { label: "Supporters' Club", desc: "Fans grow faster, never drop as low, and pay out more at home." },
+    media:    { label: "Media Centre",    desc: "Press conferences have bigger effects and earn credits." }
   };
+  var FAC_GROUPS = [
+    { label: "PLAYER DEVELOPMENT", keys: ["training", "academy", "sportsci", "medical"] },
+    { label: "MATCHDAY PERFORMANCE", keys: ["analysis", "fitness", "finishing", "gkcoach"] },
+    { label: "RECRUITMENT", keys: ["scouting", "recruitment"] },
+    { label: "CLUB & FANS", keys: ["stadium", "commercial", "fanzone", "media"] }
+  ];
+  var FAC_KEYS = Object.keys(FACILITIES);
+  function fac(G, k) { return (G.facilities && G.facilities[k]) || 1; }
   var FAC_MAX = 10;
   // Facility effects by level (1..FAC_MAX). Every level helps; none of these break at the cap.
   var FAC = {
@@ -89,7 +104,21 @@ var L = (function () {
     declineCut:  function (l) { return Math.floor(l / 3); },                 // sports science
     injuryMax:   function (l) { return Math.max(1, 6 - Math.floor(l / 2)); },// sports science: longest injury
     extraAttacks: function (l) { return Math.floor(l / 4); },               // analysis
-    clockBonus:  function (l) { return 0.5 * (l - 1); }                      // analysis: seconds per attack
+    clockBonus:  function (l) { return 0.5 * (l - 1); },                     // analysis: seconds per attack
+    speed:       function (l) { return 0.015 * (l - 1); },                   // fitness: +% sprint speed in attacks
+    intensity:   function (l) { return 0.1 * (l - 1); },                     // fitness: + team ATT/DEF
+    conversion:  function (l) { return 0.02 * (l - 1); },                    // finishing: + scoring chance
+    shotSkill:   function (l) { return 0.03 * (l - 1); },                    // finishing: - shot spread, - keeper saves
+    concede:     function (l) { return 0.02 * (l - 1); },                    // gk school: - opponent scoring chance
+    discount:    function (l) { return 0.04 * (l - 1); },                    // recruitment: - signing cost
+    sellBonus:   function (l) { return 0.05 * (l - 1); },                    // recruitment: + sale price
+    matchCC:     function (l) { return Math.floor(l / 3); },                 // commercial: CC every match
+    fanFloor:    function (l) { return 5 + 3 * (l - 1); },                   // supporters: fans never drop below
+    fanGain:     function (l) { return 1 + 0.1 * (l - 1); },                 // supporters: x fan gains
+    fanCC:       function (l) { return 1 + Math.floor(l / 4); },             // supporters: CC per home match when fans >= 70
+    pressMult:   function (l) { return 1 + 0.1 * (l - 1); },                 // media: x press effects
+    pressCC:     function (l) { return Math.floor(l / 4); },                 // media: CC per press conference
+    pressChance: function (l) { return Math.min(0.8, 0.45 + 0.03 * (l - 1)); }
   };
   function facEffect(key, l) {
     if (key === "training") return "Level-up every " + FAC.xpNeed(l) + " XP · up to +" + Math.floor(FAC.summerBoost(l)) + " extra growth each summer";
@@ -97,8 +126,54 @@ var L = (function () {
     if (key === "stadium") return "+" + FAC.homeCC(l) + " CC per home match";
     if (key === "academy") return FAC.youthCount(l) + " youth players per summer · +" + Math.round(FAC.youthBoost(l)) + " OVR, +" + FAC.youthPotBoost(l) + " potential";
     if (key === "sportsci") return "Age decline reduced by " + FAC.declineCut(l) + " · injuries last at most " + FAC.injuryMax(l) + " games";
+    if (key === "fitness") return "+" + Math.round(FAC.speed(l) * 100) + "% sprint speed in attacks · +" + FAC.intensity(l).toFixed(1) + " ATT/DEF";
+    if (key === "finishing") return "+" + Math.round(FAC.conversion(l) * 100) + "% chance conversion · " + Math.round(FAC.shotSkill(l) * 100) + "% tighter shots";
+    if (key === "gkcoach") return "Opponents convert " + Math.round(FAC.concede(l) * 100) + "% fewer chances";
+    if (key === "recruitment") return Math.round(FAC.discount(l) * 100) + "% off signings · +" + Math.round(FAC.sellBonus(l) * 100) + "% sale prices";
+    if (key === "commercial") return "+" + FAC.matchCC(l) + " CC every match";
+    if (key === "fanzone") return "Fans never below " + FAC.fanFloor(l) + " · fan gains x" + FAC.fanGain(l).toFixed(1) + " · +" + FAC.fanCC(l) + " CC per home match with 70+ fans";
+    if (key === "media") return "Press effects x" + FAC.pressMult(l).toFixed(1) + " · +" + FAC.pressCC(l) + " CC per press conference · " + Math.round(FAC.pressChance(l) * 100) + "% press chance";
     if (key === "analysis") return "+" + FAC.extraAttacks(l) + " attack" + (FAC.extraAttacks(l) === 1 ? "" : "s") + " per match · +" + FAC.clockBonus(l) + "s per attack";
     return FAC.listSize(l) + " players listed · " + Math.round(FAC.starChance(l) * 100) + "% star chance (up to " + Math.round(FAC.starTop(l)) + " OVR) · youth up to " + Math.round(FAC.youthTop(l)) + " OVR";
+  }
+
+  // One-off specialist upgrades. Each needs its facility at a minimum level.
+  var PERKS = [
+    { key: "t_video",     fac: "training",   req: 4, cost: 20, label: "Video Analysis Suite",       desc: "Starters earn +1 extra XP every match." },
+    { key: "t_altitude",  fac: "training",   req: 8, cost: 35, label: "Altitude Chamber",           desc: "Players aged 23 or under grow +1 extra each summer." },
+    { key: "m_cryo",      fac: "medical",    req: 4, cost: 18, label: "Cryotherapy Unit",           desc: "Every injury lasts 1 game less." },
+    { key: "m_prevent",   fac: "medical",    req: 8, cost: 30, label: "Injury-Prevention Programme", desc: "-30% injury chance." },
+    { key: "s_boxes",     fac: "stadium",    req: 4, cost: 20, label: "Hospitality Boxes",          desc: "+1 CC from every home match." },
+    { key: "s_standing",  fac: "stadium",    req: 8, cost: 35, label: "Safe-Standing End",          desc: "Fortress: +6% scoring and -4% conceding at home." },
+    { key: "sc_global",   fac: "scouting",   req: 4, cost: 18, label: "Global Scouting Network",    desc: "+2 players on every transfer list." },
+    { key: "sc_data",     fac: "scouting",   req: 8, cost: 30, label: "Data-Led Recruitment",       desc: "Every transfer list includes at least one star." },
+    { key: "a_cat1",      fac: "academy",    req: 5, cost: 25, label: "Category One Status",        desc: "+1 youth player every summer." },
+    { key: "a_elite",     fac: "academy",    req: 8, cost: 30, label: "Elite Youth Coaches",        desc: "+4 potential for every youth player." },
+    { key: "ss_gps",      fac: "sportsci",   req: 4, cost: 18, label: "GPS Load Monitoring",        desc: "-15% injury chance; 30+ year-olds decline 1 less each summer." },
+    { key: "ss_recovery", fac: "sportsci",   req: 8, cost: 30, label: "Recovery Centre",            desc: "Defeats cost half the morale, and morale never drops below 40." },
+    { key: "an_setpiece", fac: "analysis",   req: 4, cost: 22, label: "Set-Piece Analyst",          desc: "+1 attacking chance in every match." },
+    { key: "an_oppo",     fac: "analysis",   req: 8, cost: 35, label: "Opposition Scouting Unit",   desc: "Opponents get 1 fewer chance in every match." },
+    { key: "f_press",     fac: "fitness",    req: 5, cost: 25, label: "High-Press Conditioning",    desc: "Defenders are 6% slower against you; +0.5 ATT." },
+    { key: "fi_special",  fac: "finishing",  req: 5, cost: 25, label: "Finishing Specialist",       desc: "+5% conversion and keepers save 5% less in your attacks." },
+    { key: "g_drills",    fac: "gkcoach",    req: 5, cost: 20, label: "Penalty-Box Drills",         desc: "Opponents convert a further 5% fewer chances." },
+    { key: "r_loyalty",   fac: "recruitment", req: 5, cost: 20, label: "Loyalty Clauses",           desc: "Contract renewals cost 30% less." },
+    { key: "c_sponsor",   fac: "commercial", req: 5, cost: 25, label: "Shirt Sponsorship Deal",     desc: "+1 CC for every win." },
+    { key: "fz_ultras",   fac: "fanzone",    req: 5, cost: 25, label: "Ultras Section",             desc: "Home opponents get 1 fewer chance." },
+    { key: "md_tv",       fac: "media",      req: 5, cost: 20, label: "Club TV Channel",            desc: "A press conference after every match and +2 CC each." }
+  ];
+  function perk(G, key) { return !!(G.perks && G.perks[key]); }
+  function perkBlocked(G, key) {
+    var pk = PERKS.filter(function (x) { return x.key === key; })[0];
+    if (!pk) return "Unknown upgrade.";
+    if (perk(G, key)) return "Already built.";
+    if (fac(G, pk.fac) < pk.req) return "Needs " + FACILITIES[pk.fac].label + " level " + pk.req + ".";
+    if (G.cc < pk.cost) return "Not enough CC (" + pk.cost + ").";
+    return null;
+  }
+  function buyPerk(G, key) {
+    var err = perkBlocked(G, key); if (err) return err;
+    var pk = PERKS.filter(function (x) { return x.key === key; })[0];
+    G.cc -= pk.cost; G.perks = G.perks || {}; G.perks[key] = true; return null;
   }
 
   // Goals model. Calibrated so a 38-game season gives realistic points spreads (see test/sim.js).
@@ -202,7 +277,10 @@ var L = (function () {
   function clubById(G, id) { for (var i = 0; i < G.clubs.length; i++) if (G.clubs[i].id === id) return G.clubs[i]; }
 
   function strength(G, id) {
-    if (id === G.clubId) { var s = squadStrength(G.squad, G.morale, G.lineup); return { att: s.att, def: s.def }; }
+    if (id === G.clubId) {
+      var s = squadStrength(G.squad, G.morale, G.lineup), fb = FAC.intensity(fac(G, "fitness"));
+      return { att: s.att + fb + (perk(G, "f_press") ? 0.5 : 0), def: s.def + fb };
+    }
     var c = clubById(G, id), f = G.formMod[id] || 0;
     return { att: c.att + f, def: c.def + f };
   }
@@ -297,10 +375,11 @@ var L = (function () {
 
   function newGame(clubId, difficulty) {
     var G = {
-      version: 5, allTime: {}, lineup: defaultLineup(), boost: { attacks: 0, oppMinus: 0 }, shopUsed: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
+      version: 6, allTime: {}, lineup: defaultLineup(), boost: { attacks: 0, oppMinus: 0 }, shopUsed: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
       nextId: 1, cc: 6, morale: 65, history: [], news: [], formMod: {},
-      facilities: { training: 1, medical: 1, stadium: 1, scouting: 1, academy: 1, sportsci: 1, analysis: 1 }
+      facilities: {}, perks: {}
     };
+    FAC_KEYS.forEach(function (k) { G.facilities[k] = 1; });
     G.clubs = CLUBS.map(function (c) { return JSON.parse(JSON.stringify(c)); });
     G.clubs.forEach(function (c) { c.stars = [genName(), genName(), genName()]; });
     var club = clubById(G, clubId);
@@ -324,13 +403,13 @@ var L = (function () {
 
   // Contracts: no wages. Every player has a contract (years left). In a player's final year you can
   // renew for coaching credits; unrenewed players leave on a free at the end of the season.
-  function renewCost(p) { return Math.max(1, Math.round(costFor(p.ovr, p.age) * 0.5)); }
+  function renewCost(p, G) { return Math.max(1, Math.round(costFor(p.ovr, p.age) * 0.5 * (G && perk(G, "r_loyalty") ? 0.7 : 1))); }
   function renewYears(p) { return p.age >= 31 ? 2 : 3; }
   function renew(G, id) {
     var p = G.squad.filter(function (x) { return x.id === id; })[0];
     if (!p) return "Player not found.";
     if (p.contract > 1) return "Only players in the final year of their contract can be renewed.";
-    var c = renewCost(p); if (G.cc < c) return "Not enough coaching credits (" + c + " CC needed).";
+    var c = renewCost(p, G); if (G.cc < c) return "Not enough coaching credits (" + c + " CC needed).";
     G.cc -= c; p.contract += renewYears(p); G.morale = clamp(G.morale + 1, 5, 100);
     return null;
   }
@@ -375,20 +454,29 @@ var L = (function () {
       G.shopUsed = G.shopUsed || {};
       ["academy", "sportsci", "analysis"].forEach(function (k) { if (!G.facilities[k]) G.facilities[k] = 1; });
     }
-    G.version = 5;
+    if (v < 6) { // more facilities + specialist upgrades
+      FAC_KEYS.forEach(function (k) { if (!G.facilities[k]) G.facilities[k] = 1; });
+      G.perks = G.perks || {};
+    }
+    G.version = 6;
     return G;
   }
 
+  function signCost(G, p) { return Math.max(1, Math.round(costFor(p.ovr, p.age) * (1 - FAC.discount(fac(G, "recruitment"))))); }
   function refreshMarket(G) {
     var sc = G.facilities.scouting, list = [];
-    var n = FAC.listSize(sc);
+    var n = FAC.listSize(sc) + (perk(G, "sc_global") ? 2 : 0);
     for (var i = 0; i < n; i++) {
       var pos = pick(["GK", "DEF", "DEF", "MID", "MID", "MID", "FWD", "FWD", "FWD"]);
       var top = Math.random() < FAC.starChance(sc);          // marquee "star" player
       var o = top ? rand(84, FAC.starTop(sc)) : rand(64, FAC.normalTop(sc));
       var p = genPlayer(G, pos, o, top ? randi(22, 31) : randi(18, 33));
-      p.cost = costFor(p.ovr, p.age); p.contract = randi(2, 4);
+      p.cost = signCost(G, p); p.contract = randi(2, 4);
       list.push(p);
+    }
+    if (perk(G, "sc_data") && !list.some(function (p) { return p.ovr >= 85; })) {
+      var st = genPlayer(G, pick(["DEF", "MID", "FWD"]), rand(85, Math.max(86, FAC.starTop(sc))), randi(22, 30));
+      st.cost = signCost(G, st); st.contract = randi(2, 4); list.push(st);
     }
     G.market = list.sort(function (a, b) { return b.ovr - a.ovr; });
   }
@@ -407,15 +495,17 @@ var L = (function () {
     var m = userFixture(G), home = m.h === G.clubId;
     var l = lambdas(G, m.h, m.a);
     var lu = home ? l.home : l.away, lo = (home ? l.away : l.home) * DIFF[G.difficulty].opp;
+    if (home && perk(G, "s_standing")) { lu *= 1.06; lo *= 0.96; }
     var nU = clamp(Math.round(2.2 + lu * 1.9), 3, 8);
     var nO = clamp(Math.round(2 + lo * 1.8), 2, 8);
     var events = [], mins = {};
     function freeMin() { var t; do { t = randi(2, 89); } while (mins[t]); mins[t] = 1; return t; }
-    var pU = Math.min(0.85, lu / nU), pO = Math.min(0.85, lo / nO);
+    var pU = Math.min(0.85, lu / nU * (1 + FAC.conversion(fac(G, "finishing")) + (perk(G, "fi_special") ? 0.05 : 0)));
+    var pO = Math.min(0.85, lo / nO * Math.max(0.5, 1 - FAC.concede(fac(G, "gkcoach")) - (perk(G, "g_drills") ? 0.05 : 0)));
     // Extra chances (Analysis Room, set-piece coach) keep the same quality per attack; opposition analysis removes theirs.
     G.boost = G.boost || { attacks: 0, oppMinus: 0 };
-    nU += FAC.extraAttacks(G.facilities.analysis || 1) + G.boost.attacks;
-    nO = Math.max(1, nO - G.boost.oppMinus);
+    nU += FAC.extraAttacks(fac(G, "analysis")) + G.boost.attacks + (perk(G, "an_setpiece") ? 1 : 0);
+    nO = Math.max(1, nO - G.boost.oppMinus - (perk(G, "an_oppo") ? 1 : 0) - (home && perk(G, "fz_ultras") ? 1 : 0));
     G.boost = { attacks: 0, oppMinus: 0 };
     for (var i = 0; i < nU; i++) events.push({ min: freeMin(), side: "U", p: pU });
     for (var j = 0; j < nO; j++) events.push({ min: freeMin(), side: "O", p: pO });
@@ -481,11 +571,15 @@ var L = (function () {
   function afterMatch(G, res, home) {
     var rep = { ccEarned: 0, injuries: [], levelUps: [], notes: [] };
     var ccGain = res === "W" ? 3 : res === "D" ? 1 : 0;
-    if (home && G.fans >= 70) ccGain += 1;
-    if (home) ccGain += FAC.homeCC(G.facilities.stadium);
+    if (home && G.fans >= 70) ccGain += FAC.fanCC(fac(G, "fanzone"));
+    if (home) ccGain += FAC.homeCC(G.facilities.stadium) + (perk(G, "s_boxes") ? 1 : 0);
+    ccGain += FAC.matchCC(fac(G, "commercial"));
+    if (res === "W" && perk(G, "c_sponsor")) ccGain += 1;
     G.cc = Math.max(0, G.cc + ccGain); rep.ccEarned = ccGain;
-    G.morale = clamp(G.morale + (res === "W" ? 6 : res === "D" ? 0 : -7), 5, 100);
-    G.fans = clamp(G.fans + (res === "W" ? 2 : res === "D" ? 0 : -3), 5, 100);
+    var mLoss = perk(G, "ss_recovery") ? -3 : -7;
+    G.morale = clamp(G.morale + (res === "W" ? 6 : res === "D" ? 0 : mLoss), perk(G, "ss_recovery") ? 40 : 5, 100);
+    var fGain = res === "W" ? 2 * FAC.fanGain(fac(G, "fanzone")) : res === "D" ? 0 : -3;
+    G.fans = clamp(G.fans + fGain, Math.min(G.fans, FAC.fanFloor(fac(G, "fanzone"))), 100);
 
     var starters = resolveLineup(G.squad, G.lineup).slots.map(function (sl) { return sl.p; }).filter(function (p) { return !p.ghost; });
     // recovery
@@ -493,25 +587,29 @@ var L = (function () {
     // XP & development
     var need = FAC.xpNeed(G.facilities.training);
     starters.forEach(function (p) {
-      p.apps = (p.apps || 0) + 1; p.seasonApps = (p.seasonApps || 0) + 1; p.xp += 1 + (res === "W" ? 1 : 0);
+      p.apps = (p.apps || 0) + 1; p.seasonApps = (p.seasonApps || 0) + 1; p.xp += 1 + (res === "W" ? 1 : 0) + (perk(G, "t_video") ? 1 : 0);
       if (p.xp >= need) {
         p.xp -= need;
         if (p.ovr < p.pot) { p.ovr++; rep.levelUps.push(shortName(p.name) + " improved to " + p.ovr); }
       }
     });
     // injuries
-    var injChance = 0.022 * FAC.injuryMult(G.facilities.medical);
+    var injChance = 0.022 * FAC.injuryMult(G.facilities.medical) * (perk(G, "m_prevent") ? 0.7 : 1) * (perk(G, "ss_gps") ? 0.85 : 1);
     starters.forEach(function (p) {
-      if (Math.random() < injChance) { p.injured = randi(1, FAC.injuryMax(G.facilities.sportsci || 1)); rep.injuries.push(shortName(p.name) + " injured (" + p.injured + " games)"); }
+      if (Math.random() < injChance) { p.injured = Math.max(1, randi(1, FAC.injuryMax(fac(G, "sportsci"))) - (perk(G, "m_cryo") ? 1 : 0)); rep.injuries.push(shortName(p.name) + " injured (" + p.injured + " games)"); }
     });
     return rep;
   }
 
   function applyPress(G, ans) {
-    G.morale = clamp(G.morale + (ans.morale || 0) * 2, 5, 100);
-    G.fans = clamp(G.fans + (ans.fans || 0) * 2, 5, 100);
-    G.cc = Math.max(0, G.cc + (ans.cc || 0));
+    var m = FAC.pressMult(fac(G, "media"));
+    var eff = { morale: Math.round((ans.morale || 0) * 2 * m), fans: Math.round((ans.fans || 0) * 2 * m), cc: (ans.cc || 0) + FAC.pressCC(fac(G, "media")) + (perk(G, "md_tv") ? 2 : 0) };
+    G.morale = clamp(G.morale + eff.morale, 5, 100);
+    G.fans = clamp(G.fans + eff.fans, 5, 100);
+    G.cc = Math.max(0, G.cc + eff.cc);
+    return eff;
   }
+  function pressChance(G) { return perk(G, "md_tv") ? 1 : FAC.pressChance(fac(G, "media")); }
 
   // ---------- transfers & facilities ----------
   function canSign(G, p) {
@@ -528,12 +626,12 @@ var L = (function () {
     G.morale = clamp(G.morale + 3, 5, 100);
     return null;
   }
-  function sellValue(p) { return Math.floor(costFor(p.ovr, p.age) / 3); }
+  function sellValue(p, G) { return Math.floor(costFor(p.ovr, p.age) / 3 * (1 + (G ? FAC.sellBonus(fac(G, "recruitment")) : 0))); }
   function sell(G, id) {
     if (G.squad.length <= 14) return "You need at least 14 players.";
     var p = G.squad.filter(function (x) { return x.id === id; })[0];
     if (p.pos === "GK" && G.squad.filter(function (x) { return x.pos === "GK"; }).length <= 1) return "You need a goalkeeper.";
-    G.cc += sellValue(p);
+    G.cc += sellValue(p, G);
     markLeft(G, p, "Sold");
     G.squad = G.squad.filter(function (x) { return x.id !== id; });
     return null;
@@ -548,7 +646,7 @@ var L = (function () {
   function genYouth(G, bonus) {
     var ac = G.facilities.academy || 1, sc = G.facilities.scouting;
     var y = genPlayer(G, pick(["DEF", "MID", "FWD", "MID", "FWD", "DEF"]), rand(55, FAC.youthTop(sc)) + FAC.youthBoost(ac) + (bonus || 0), randi(17, 18));
-    y.pot = clamp(y.ovr + randi(10, FAC.youthPot(sc)) + FAC.youthPotBoost(ac) + (bonus || 0), y.ovr, 96);
+    y.pot = clamp(y.ovr + randi(10, FAC.youthPot(sc)) + FAC.youthPotBoost(ac) + (bonus || 0) + (perk(G, "a_elite") ? 4 : 0), y.ovr, 97);
     y.contract = 3;
     return y;
   }
@@ -627,7 +725,7 @@ var L = (function () {
     if (key === "starhunt") {
       refreshMarket(G);
       var pos = pick(["DEF", "MID", "FWD", "FWD"]), st = genPlayer(G, pos, rand(86, Math.max(88, FAC.starTop(G.facilities.scouting) + 1)), randi(21, 29));
-      st.cost = costFor(st.ovr, st.age); st.contract = randi(3, 4);
+      st.cost = signCost(G, st); st.contract = randi(3, 4);
       G.market.unshift(st); msg = "Star found: " + st.name + " (" + st.role + ", " + st.ovr + ")";
     }
     if (key === "wonderkid") {
@@ -676,7 +774,8 @@ var L = (function () {
       if (p.age <= 21) d = randi(1, 5); else if (p.age <= 25) d = randi(0, 3); else if (p.age <= 29) d = randi(-1, 1);
       else if (p.age <= 32) d = randi(-3, 0); else d = randi(-5, -1);
       if (d > 0) d += Math.floor(Math.random() * FAC.summerBoost(G.facilities.training));
-      if (d < 0) d = Math.min(0, d + FAC.declineCut(G.facilities.sportsci || 1));
+      if (p.age <= 23 && perk(G, "t_altitude")) d += 1;
+      if (d < 0) d = Math.min(0, d + FAC.declineCut(fac(G, "sportsci")) + (p.age >= 30 && perk(G, "ss_gps") ? 1 : 0));
       var before = p.ovr;
       p.ovr = d > 0 ? Math.min(p.pot, p.ovr + d) : clamp(p.ovr + d, 40, 97);
       if (p.ovr !== before) changes.push(shortName(p.name) + " " + before + " > " + p.ovr);
@@ -689,7 +788,7 @@ var L = (function () {
     // Youth intake
     var youth = [];
     var ac = G.facilities.academy || 1;
-    for (var i = 0; i < FAC.youthCount(ac) && G.squad.length < SQUAD_MAX; i++) {
+    for (var i = 0; i < FAC.youthCount(ac) + (perk(G, "a_cat1") ? 1 : 0) && G.squad.length < SQUAD_MAX; i++) {
       var y = genYouth(G);
       G.squad.push(y); youth.push(y.name + " (" + y.role + ", " + y.ovr + ", pot " + y.pot + ")");
     }
@@ -713,6 +812,7 @@ var L = (function () {
   }
 
   return {
+    FAC_GROUPS: FAC_GROUPS, PERKS: PERKS, perk: perk, perkBlocked: perkBlocked, buyPerk: buyPerk, pressChance: pressChance, signCost: signCost,
     ROUNDS: ROUNDS, SQUAD_MAX: SQUAD_MAX, POSITIONS: POSITIONS, ROLES: ROLES, ROLE_ORDER: ROLE_ORDER, FORMATIONS: FORMATIONS, familiarity: familiarity,
     resolveLineup: resolveLineup, setFormation: setFormation, setPick: setPick, setAuto: setAuto,
     SHOP: SHOP, shopBlocked: shopBlocked, buy: buy, playerAction: playerAction, retrain: retrain,

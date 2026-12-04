@@ -183,9 +183,11 @@ var Match = (function () {
     def.push(gk);
     // carry ratings for the defending side
     var dr = M.oppDef;
-    def.forEach(function (d) { d.rating = dr + L.rand(-4, 4); d.speed = (5.55 + (d.rating - 70) * 0.05) * M.diff.def * (d.role === "def" ? 1 : 0.93); });
+    var press = L.perk(G, "f_press") ? 0.94 : 1;
+    def.forEach(function (d) { d.rating = dr + L.rand(-4, 4); d.speed = (5.55 + (d.rating - 70) * 0.05) * M.diff.def * (d.role === "def" ? 1 : 0.93) * press; });
     gk.speed = 4.2 + (dr - 70) * 0.03;
-    att.forEach(function (a) { a.rating = a.ref.eff || a.ref.ovr; a.speed = 6.1 + (a.rating - 70) * 0.06; a.face = 1; });
+    var fit = 1 + L.FAC.speed(G.facilities.fitness || 1);
+    att.forEach(function (a) { a.rating = a.ref.eff || a.ref.ovr; a.speed = (6.1 + (a.rating - 70) * 0.06) * fit; a.face = 1; });
     M.P = {
       att: att, def: def, gk: gk, carrier: att[0], counter: counter,
       ball: { x: att[0].x + 0.6, y: att[0].y, z: 0, vx: 0, vy: 0, vz: 0, owner: att[0], lastKicker: null, kickT: 0, shot: false, gkRolled: false },
@@ -230,7 +232,8 @@ var Match = (function () {
     if (a.shot) {
       var D = Math.hypot(PL - c.x, ty - c.y);
       ty = clamp(ty, POST_L - 3, POST_R + 3);
-      var angS = Math.atan2(ty - c.y, PL + 1 - c.x) + (0.01 + (96 - rating) * 0.0016) * (1 + D / 25) * gaussish();
+      var shotSkill = 1 - L.FAC.shotSkill(G.facilities.finishing || 1);
+      var angS = Math.atan2(ty - c.y, PL + 1 - c.x) + (0.01 + (96 - rating) * 0.0016) * (1 + D / 25) * shotSkill * gaussish();
       var v = 24 + (rating - 70) * 0.12;
       var T = D / v, h = 0.7 + Math.abs(gaussish()) * (0.25 + D * 0.025 + Math.max(0, 88 - rating) * 0.02);
       b.vx = Math.cos(angS) * v; b.vy = Math.sin(angS) * v; b.vz = (h + 0.5 * G_ACC * T * T) / T;
@@ -442,7 +445,7 @@ var Match = (function () {
     if (!b.gkRolled && dist(gk, b) < 1.8 && b.z < 2.7) {
       b.gkRolled = true;
       var dd = dist(gk, b), r = M.oppDef;
-      var save = clamp(1.0 - (spd - 10) * 0.032 - dd * 0.2 + (r - 78) * 0.012 - (b.z > 1.8 ? 0.12 : 0) + ((b.shotDist || 12) - 12) * 0.03, 0.1, 0.97);
+      var save = clamp(1.0 - (spd - 10) * 0.032 - dd * 0.2 + (r - 78) * 0.012 - (b.z > 1.8 ? 0.12 : 0) + ((b.shotDist || 12) - 12) * 0.03 - L.FAC.shotSkill(G.facilities.finishing || 1) * 0.5 - (L.perk(G, "fi_special") ? 0.05 : 0), 0.1, 0.97);
       if (spd < 9) save = 0.99;
       if (Math.random() < save) {
         if (spd > 14 && Math.random() < 0.4) {

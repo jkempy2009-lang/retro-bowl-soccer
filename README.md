@@ -32,7 +32,8 @@ Open `index.html` in a browser, or serve the folder with any static host (GitHub
 - **Spending CC:**
   - Per player, under MANAGE: private coaching (+1 OVR), elite mentor (+3 potential), rushing back from injury, retraining to a new position, renewing and selling.
   - CLUB SHOP: team bonding (+morale), fan festival (+fans), squad training camp (+XP), set-piece coach (+1 attack next match), opposition analysis (-1 opponent attack), re-scouting the transfer list, star hunt (a guaranteed star) and wonderkid search (a top prospect).
-  - Three more facilities: Youth Academy, Sports Science and Analysis Room. The squad limit is now 24.
+  - Facilities: 14 in total, each up to level 10 and grouped into Player Development, Matchday Performance, Recruitment and Club & Fans. The seven added last are Fitness Centre (faster players), Shooting Academy (better finishing), Goalkeeping School (concede less), Recruitment Office (cheaper signings, better sale prices), Commercial Department (CC every match), Supporters' Club (fans) and Media Centre (press conferences). The squad limit is 24.
+  - Specialist upgrades: 21 one-off projects, such as a Cryotherapy Unit, Safe-Standing End, Set-Piece Analyst or Club TV Channel. Each unlocks when its facility reaches level 4, 5 or 8, and each adds a unique perk.
 - **Board:** each season has an objective based on squad strength. Miss it badly and you're sacked.
 
 ## Team strength

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var SAVE_KEY = "retroprem_save_v1";
-  var G = null, tab = "home", diff = "normal";
+  var G = null, tab = "home", diff = "normal", facGroup = 0;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
@@ -37,7 +37,7 @@
   function contractCell(p) {
     var yrs = p.contract + (p.contract === 1 ? " yr" : " yrs");
     if (p.contract > 1) return '<td class="num">' + yrs + "</td>";
-    return '<td class="num"><span class="bad">EXPIRING</span><br><button class="small gold" data-renew="' + p.id + '">RENEW ' + L.renewCost(p) + " CC</button></td>";
+    return '<td class="num"><span class="bad">EXPIRING</span><br><button class="small gold" data-renew="' + p.id + '">RENEW ' + L.renewCost(p, G) + " CC</button></td>";
   }
   function bar(v, col) { return '<div class="bar"><i style="width:' + v + "%;background:" + col + '"></i></div>'; }
 
@@ -79,7 +79,7 @@
     var c = club(G.clubId), pos = L.position(G, G.clubId), st = L.squadStrength(G.squad, G.morale);
     var played = G.table[G.clubId].p;
     $("hubHead").innerHTML = crest(c) +
-      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v8</span></div>" +
+      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v9</span></div>" +
       '<div class="stat">POS<b>' + (played ? ordinal(pos) : "-") + "</b></div>" +
       '<div class="stat">RATING<b>' + starHtml(L.stars((st.att + st.def) / 2)) + "</b></div>" +
       '<div class="stat">CC<b class="gold">' + G.cc + "</b></div>" +
@@ -110,7 +110,7 @@
     html += '<div class="card"><h3>BOARD OBJECTIVE</h3><p>' + G.objective.text + "</p>" + miniTable() + "</div></div>";
     var exp = L.expiring(G);
     if (exp.length) html += '<div class="card"><h3>CONTRACTS EXPIRING</h3><p class="muted">' + exp.length + " player" + (exp.length > 1 ? "s are" : " is") +
-      " in the final year and will leave at the end of the season unless renewed: " + exp.map(function (p) { return esc(L.shortName(p.name)) + " (" + p.ovr + ", " + L.renewCost(p) + " CC)"; }).join(", ") +
+      " in the final year and will leave at the end of the season unless renewed: " + exp.map(function (p) { return esc(L.shortName(p.name)) + " (" + p.ovr + ", " + L.renewCost(p, G) + " CC)"; }).join(", ") +
       '</p><button class="small" data-tabgo="squad">GO TO SQUAD</button></div>';
     if (G.lastReport) {
       var r = G.lastReport;
@@ -166,13 +166,23 @@
   }
 
   function tabFacilities() {
-    var html = '<div class="card"><h3>FACILITIES · CC: ' + G.cc + "</h3>";
-    Object.keys(L.FACILITIES).forEach(function (k) {
+    var built = L.PERKS.filter(function (pk) { return L.perk(G, pk.key); }).length;
+    var total = 0; Object.keys(L.FACILITIES).forEach(function (k) { total += G.facilities[k]; });
+    var html = '<div class="card"><h3>FACILITIES · CC: ' + G.cc + "</h3><p class='muted'>" + Object.keys(L.FACILITIES).length + " facilities, each up to level " + L.FAC_MAX +
+      " (club total " + total + "/" + Object.keys(L.FACILITIES).length * L.FAC_MAX + "). Reaching certain levels unlocks one-off SPECIALIST UPGRADES with unique perks (" + built + "/" + L.PERKS.length + " built).</p>" +
+      '<div class="factabs">' + L.FAC_GROUPS.map(function (g, i) { return '<button data-fgroup="' + i + '" class="' + (i === facGroup ? "on" : "") + '">' + g.label + "</button>"; }).join("") + "</div>";
+    L.FAC_GROUPS[facGroup].keys.forEach(function (k) {
       var f = L.FACILITIES[k], lv = G.facilities[k], lvl = "";
       for (var i = 1; i <= L.FAC_MAX; i++) lvl += '<i class="' + (i <= lv ? "on" : "") + '"></i>';
-      html += '<div class="card facility"><div><b>' + f.label + "</b> · LEVEL " + lv + "/" + L.FAC_MAX + '<br><span class="lvl">' + lvl + '</span><br><span class="muted">' + f.desc +
+      html += '<div class="card"><div class="facility"><div><b>' + f.label + "</b> · LEVEL " + lv + "/" + L.FAC_MAX + '<br><span class="lvl">' + lvl + '</span><br><span class="muted">' + f.desc +
         "<br>Now: <span class='good'>" + L.facEffect(k, lv) + "</span>" + (lv < L.FAC_MAX ? "<br>Next: " + L.facEffect(k, lv + 1) : "") + "</span></div>" +
         (lv < L.FAC_MAX ? '<button class="gold" data-up="' + k + '">UPGRADE ' + L.upgradeCost(G, k) + " CC</button>" : "<span class='good'>MAX</span>") + "</div>";
+      L.PERKS.filter(function (pk) { return pk.fac === k; }).forEach(function (pk) {
+        var have = L.perk(G, pk.key), err = L.perkBlocked(G, pk.key), locked = lv < pk.req;
+        html += '<div class="perk ' + (have ? "have" : locked ? "locked" : "") + '"><div>' + (have ? "✔ " : locked ? "🔒 " : "★ ") + "<b>" + esc(pk.label) + "</b> <span class='muted'>· needs level " + pk.req + "</span><br><span class='muted'>" + esc(pk.desc) + "</span></div>" +
+          (have ? "<span class='good'>BUILT</span>" : '<button class="small gold" data-perk="' + pk.key + '"' + (err ? ' disabled title="' + esc(err) + '"' : "") + ">BUILD " + pk.cost + " CC</button>") + "</div>";
+      });
+      html += "</div>";
     });
     return html + "</div>";
   }
@@ -302,12 +312,12 @@
     html += btn("train", "PRIVATE COACHING", L.trainCost(p), "+1 OVR now (up to potential). Once per player per round.");
     html += btn("mentor", "ELITE MENTOR", L.mentorCost(p), "+3 potential. Once per player per season.");
     if (p.injured) html += btn("heal", "RUSH BACK FROM INJURY", L.healCost(p), "Fit for the next match.");
-    if (p.contract <= 1) html += '<button data-renewm="1">RENEW CONTRACT — <b class="gold">' + L.renewCost(p) + " CC</b><br><span class='muted'>+" + L.renewYears(p) + " years.</span></button>";
+    if (p.contract <= 1) html += '<button data-renewm="1">RENEW CONTRACT — <b class="gold">' + L.renewCost(p, G) + " CC</b><br><span class='muted'>+" + L.renewYears(p) + " years.</span></button>";
     var retr = L.ROLE_ORDER.filter(function (x) { return x !== r && ((x === "GK") === (r === "GK")); });
     html += "</div>" + (retr.length ? "<p><b>RETRAIN POSITION</b> <span class='muted'>(5 CC in the same area, 10 CC to another area)</span><br><select id='retrainSel'>" +
       retr.map(function (x) { return "<option value='" + x + "'>" + x + " — " + esc(L.ROLES[x].name) + " (" + L.retrainCost(p, x) + " CC)</option>"; }).join("") +
       "</select> <button id='retrainBtn'>RETRAIN</button></p>" : "<p class='muted'>Goalkeepers can't be retrained to outfield positions.</p>") +
-      "<p><button class='warn' id='sellBtn'>SELL FOR +" + L.sellValue(p) + " CC</button> <button id='mClose'>CLOSE</button></p>";
+      "<p><button class='warn' id='sellBtn'>SELL FOR +" + L.sellValue(p, G) + " CC</button> <button id='mClose'>CLOSE</button></p>";
     modal(html);
     function done(err, okMsg) { if (err) toast(err); else { toast(okMsg); save(); } renderHub(); manage(id); }
     Array.prototype.forEach.call(document.querySelectorAll("[data-pa]"), function (b) {
@@ -316,7 +326,7 @@
     if (document.querySelector("[data-renewm]")) document.querySelector("[data-renewm]").onclick = function () { done(L.renew(G, id), "Contract renewed!"); };
     if ($("retrainBtn")) $("retrainBtn").onclick = function () { var role = $("retrainSel").value; done(L.retrain(G, id, role), "Retrained as " + role); };
     $("sellBtn").onclick = function () {
-      if (!confirm("Sell " + p.name + " for " + L.sellValue(p) + " CC?")) return;
+      if (!confirm("Sell " + p.name + " for " + L.sellValue(p, G) + " CC?")) return;
       var err = L.sell(G, id); if (err) toast(err); else { toast(p.name + " sold."); save(); closeModal(); } renderHub();
     };
     $("mClose").onclick = closeModal;
@@ -326,6 +336,10 @@
     var body = $("tabBody");
     Array.prototype.forEach.call(body.querySelectorAll("[data-act]"), function (b) { b.onclick = function () { act(b.dataset.act); }; });
     Array.prototype.forEach.call(body.querySelectorAll("[data-tabgo]"), function (b) { b.onclick = function () { tab = b.dataset.tabgo; renderHub(); }; });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-fgroup]"), function (b) { b.onclick = function () { facGroup = +b.dataset.fgroup; renderHub(); }; });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-perk]"), function (b) {
+      b.onclick = function () { var err = L.buyPerk(G, b.dataset.perk); if (err) toast(err); else { toast("Specialist upgrade built!"); save(); } renderHub(); };
+    });
     Array.prototype.forEach.call(body.querySelectorAll("[data-manage]"), function (b) { b.onclick = function () { manage(+b.dataset.manage); }; });
     Array.prototype.forEach.call(body.querySelectorAll("[data-form]"), function (b) { b.onclick = function () { L.setFormation(G, b.dataset.form); save(); renderHub(); }; });
     Array.prototype.forEach.call(body.querySelectorAll("[data-slot]"), function (sel) {
@@ -414,7 +428,7 @@
     modal(html);
     $("mOk").onclick = function () {
       closeModal();
-      if (Math.random() < 0.45) pressConference(); else if (G.seasonOver) seasonEnd();
+      if (Math.random() < L.pressChance(G)) pressConference(); else if (G.seasonOver) seasonEnd();
     };
   }
 
@@ -425,11 +439,11 @@
       b.onclick = function () {
         var a = q.a[+b.dataset.a];
         if (a.risky && L.position(G, G.clubId) > 10) a = { morale: -2, fans: -3 };
-        L.applyPress(G, a); save(); closeModal(); renderHub();
+        var eff = L.applyPress(G, a); save(); closeModal(); renderHub();
         var bits = [];
-        if (a.morale) bits.push("Morale " + (a.morale > 0 ? "+" : "") + a.morale * 2);
-        if (a.fans) bits.push("Fans " + (a.fans > 0 ? "+" : "") + a.fans * 2);
-        if (a.cc) bits.push("CC " + (a.cc > 0 ? "+" : "") + a.cc);
+        if (eff.morale) bits.push("Morale " + (eff.morale > 0 ? "+" : "") + eff.morale);
+        if (eff.fans) bits.push("Fans " + (eff.fans > 0 ? "+" : "") + eff.fans);
+        if (eff.cc) bits.push("CC " + (eff.cc > 0 ? "+" : "") + eff.cc);
         toast(bits.join(" · ") || "No effect");
         if (G.seasonOver) setTimeout(seasonEnd, 400);
       };
