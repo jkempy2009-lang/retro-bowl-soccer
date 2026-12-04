@@ -28,6 +28,11 @@ Open `index.html` in a browser, or serve the folder with any static host (GitHub
   - The academy sends up youth players each summer.
   - Morale and fans react to results and press-conference answers, and morale affects team strength.
 - **All-time stats:** the Club tab lists your all-time top scorers and most appearances for the whole save. That includes players who have since been sold, left on a free or retired, each with a status. Saves from before this feature are filled in from the current squad's records.
+- **Line-ups:** 12 positions: GK, CB, LB, RB, DM, CM, AM, LM, RM, LW, RW and ST. The LINEUP tab offers 7 formations, each with its own attack/defence trade-off: 4-3-3, 4-4-2, 4-2-3-1, 4-5-1, 3-5-2, 3-4-3 and 5-3-2. You pick every slot yourself, or turn auto-pick on. Players lose rating out of position: -2 in a related role, -4 elsewhere in their area of the pitch, -9 outside it and -25 for a keeper swap. Injured starters are covered automatically, and your attacks in matches use your actual front players and their lanes.
+- **Spending CC:**
+  - Per player, under MANAGE: private coaching (+1 OVR), elite mentor (+3 potential), rushing back from injury, retraining to a new position, renewing and selling.
+  - CLUB SHOP: team bonding (+morale), fan festival (+fans), squad training camp (+XP), set-piece coach (+1 attack next match), opposition analysis (-1 opponent attack), re-scouting the transfer list, star hunt (a guaranteed star) and wonderkid search (a top prospect).
+  - Three more facilities: Youth Academy, Sports Science and Analysis Room. The squad limit is now 24.
 - **Board:** each season has an objective based on squad strength. Miss it badly and you're sacked.
 
 ## Team strength

@@ -13,15 +13,61 @@ var L = (function () {
 
   // ---------- constants ----------
   var ROUNDS = 38;
-  var SQUAD_MAX = 20;
+  var SQUAD_MAX = 24;
   var POSITIONS = ["GK", "DEF", "MID", "FWD"];
-  var XI_SHAPE = { GK: 1, DEF: 4, MID: 3, FWD: 3 }; // 4-3-3
   var SQUAD_SHAPE = { GK: 2, DEF: 6, MID: 6, FWD: 4 };
+
+  // ---------- positions (roles) and formations ----------
+  // Every role belongs to one of the 4 groups. aw/dw = how much the role counts towards attack/defence.
+  var ROLES = {
+    GK: { group: "GK",  aw: 0,   dw: 3,   name: "Goalkeeper" },
+    CB: { group: "DEF", aw: 0.2, dw: 2,   name: "Centre-back" },
+    LB: { group: "DEF", aw: 0.6, dw: 1.4, name: "Left-back" },
+    RB: { group: "DEF", aw: 0.6, dw: 1.4, name: "Right-back" },
+    DM: { group: "MID", aw: 0.5, dw: 1.5, name: "Defensive mid" },
+    CM: { group: "MID", aw: 1,   dw: 1,   name: "Central mid" },
+    AM: { group: "MID", aw: 1.6, dw: 0.4, name: "Attacking mid" },
+    LM: { group: "MID", aw: 1.2, dw: 0.7, name: "Left mid" },
+    RM: { group: "MID", aw: 1.2, dw: 0.7, name: "Right mid" },
+    LW: { group: "FWD", aw: 1.7, dw: 0.3, name: "Left winger" },
+    RW: { group: "FWD", aw: 1.7, dw: 0.3, name: "Right winger" },
+    ST: { group: "FWD", aw: 2.2, dw: 0.2, name: "Striker" }
+  };
+  var ROLE_ORDER = ["GK", "CB", "LB", "RB", "DM", "CM", "AM", "LM", "RM", "LW", "RW", "ST"];
+  var NEAR = { "LB-RB": 1, "LW-RW": 1, "LM-RM": 1, "LM-LW": 1, "RM-RW": 1, "CM-DM": 1, "AM-CM": 1, "AM-ST": 1, "LW-ST": 1, "RW-ST": 1,
+               "LB-LM": 1, "RB-RM": 1, "AM-LW": 1, "AM-RW": 1, "CB-DM": 1, "CM-LM": 1, "CM-RM": 1 };
+  // Rating penalty for playing `role` in a `slot` position.
+  function familiarity(role, slot) {
+    if (role === slot) return 0;
+    if (role === "GK" || slot === "GK") return -25;
+    if (NEAR[role + "-" + slot] || NEAR[slot + "-" + role]) return -2;
+    return ROLES[role].group === ROLES[slot].group ? -4 : -9;
+  }
+  // Slots are listed back to front, left to right. att/def = tactical modifier for the formation.
+  var FORMATIONS = {
+    "4-3-3":   { slots: ["GK", "LB", "CB", "CB", "RB", "DM", "CM", "CM", "LW", "ST", "RW"], att: 1,   def: -1,   desc: "Attacking width, three up front." },
+    "4-4-2":   { slots: ["GK", "LB", "CB", "CB", "RB", "LM", "CM", "CM", "RM", "ST", "ST"], att: 0,   def: 0,    desc: "Balanced classic." },
+    "4-2-3-1": { slots: ["GK", "LB", "CB", "CB", "RB", "DM", "DM", "LW", "AM", "RW", "ST"], att: 0.5, def: -0.3, desc: "Solid base with a No.10." },
+    "4-5-1":   { slots: ["GK", "LB", "CB", "CB", "RB", "DM", "LM", "CM", "CM", "RM", "ST"], att: -1,  def: 1,    desc: "Crowd midfield, hard to break down." },
+    "3-5-2":   { slots: ["GK", "CB", "CB", "CB", "DM", "LM", "CM", "CM", "RM", "ST", "ST"], att: 0.8, def: -0.8, desc: "Wing-backs and a strike pair." },
+    "3-4-3":   { slots: ["GK", "CB", "CB", "CB", "LM", "CM", "CM", "RM", "LW", "ST", "RW"], att: 2,   def: -2.5, desc: "All-out attack." },
+    "5-3-2":   { slots: ["GK", "LB", "CB", "CB", "CB", "RB", "CM", "DM", "CM", "ST", "ST"], att: -1.5, def: 1.8, desc: "Park the bus." }
+  };
+  var ROLE_SEQ = { GK: ["GK", "GK"], DEF: ["CB", "CB", "LB", "RB", "CB", "LB"], MID: ["CM", "DM", "CM", "AM", "LM", "RM"], FWD: ["ST", "LW", "RW", "ST"] };
+  function randomRole(pos) {
+    if (pos === "GK") return "GK";
+    if (pos === "DEF") return pick(["CB", "CB", "LB", "RB"]);
+    if (pos === "MID") return pick(["DM", "CM", "CM", "AM", "LM", "RM"]);
+    return pick(["ST", "ST", "LW", "RW"]);
+  }
   var FACILITIES = {
     training: { label: "Training Ground", desc: "Players gain XP faster and develop more each summer." },
     medical:  { label: "Medical Centre",  desc: "Fewer injuries and quicker recoveries." },
     stadium:  { label: "Stadium",         desc: "Extra coaching credits from every home match (+1 CC per 2 levels)." },
-    scouting: { label: "Scouting Network", desc: "Better players appear on the transfer list and in youth intakes." }
+    scouting: { label: "Scouting Network", desc: "Better players appear on the transfer list and in youth intakes." },
+    academy:  { label: "Youth Academy",   desc: "More and better youth players come through every summer." },
+    sportsci: { label: "Sports Science",  desc: "Older players decline more slowly and injuries are shorter." },
+    analysis: { label: "Analysis Room",   desc: "More attacking chances per match and more time on each attack." }
   };
   var FAC_MAX = 10;
   // Facility effects by level (1..FAC_MAX). Every level helps; none of these break at the cap.
@@ -36,12 +82,22 @@ var L = (function () {
     starTop:     function (l) { return Math.min(97, 89 + 0.8 * l); },
     normalTop:   function (l) { return Math.min(92, 78 + 1.5 * l); },
     youthTop:    function (l) { return Math.min(80, 64 + 1.6 * l); },
-    youthPot:    function (l) { return 18 + 2 * l; }
+    youthPot:    function (l) { return 18 + 2 * l; },
+    youthCount:  function (l) { return 1 + Math.ceil(l / 3); },              // academy
+    youthBoost:  function (l) { return l * 0.6; },                           // academy: + OVR for intake
+    youthPotBoost: function (l) { return Math.round(l * 1.5); },            // academy: + potential
+    declineCut:  function (l) { return Math.floor(l / 3); },                 // sports science
+    injuryMax:   function (l) { return Math.max(1, 6 - Math.floor(l / 2)); },// sports science: longest injury
+    extraAttacks: function (l) { return Math.floor(l / 4); },               // analysis
+    clockBonus:  function (l) { return 0.5 * (l - 1); }                      // analysis: seconds per attack
   };
   function facEffect(key, l) {
     if (key === "training") return "Level-up every " + FAC.xpNeed(l) + " XP · up to +" + Math.floor(FAC.summerBoost(l)) + " extra growth each summer";
     if (key === "medical") return "Injury risk " + Math.round(FAC.injuryMult(l) * 100) + "% · heal " + FAC.recovery(l) + " game" + (FAC.recovery(l) > 1 ? "s" : "") + " per round";
     if (key === "stadium") return "+" + FAC.homeCC(l) + " CC per home match";
+    if (key === "academy") return FAC.youthCount(l) + " youth players per summer · +" + Math.round(FAC.youthBoost(l)) + " OVR, +" + FAC.youthPotBoost(l) + " potential";
+    if (key === "sportsci") return "Age decline reduced by " + FAC.declineCut(l) + " · injuries last at most " + FAC.injuryMax(l) + " games";
+    if (key === "analysis") return "+" + FAC.extraAttacks(l) + " attack" + (FAC.extraAttacks(l) === 1 ? "" : "s") + " per match · +" + FAC.clockBonus(l) + "s per attack";
     return FAC.listSize(l) + " players listed · " + Math.round(FAC.starChance(l) * 100) + "% star chance (up to " + Math.round(FAC.starTop(l)) + " OVR) · youth up to " + Math.round(FAC.youthTop(l)) + " OVR";
   }
 
@@ -68,7 +124,7 @@ var L = (function () {
     age = age || randi(19, 33);
     var growth = age <= 20 ? randi(6, 18) : age <= 23 ? randi(2, 10) : age <= 26 ? randi(0, 4) : 0;
     return {
-      id: G ? G.nextId++ : 0, name: genName(), pos: pos, ovr: ovr, pot: clamp(ovr + growth, ovr, 97),
+      id: G ? G.nextId++ : 0, name: genName(), pos: pos, role: randomRole(pos), ovr: ovr, pot: clamp(ovr + growth, ovr, 97),
       age: age, contract: randi(1, 4), xp: 0, goals: 0, apps: 0, injured: 0, seasonGoals: 0
     };
   }
@@ -79,9 +135,10 @@ var L = (function () {
     var centre = { GK: club.def, DEF: club.def, MID: mid, FWD: club.att };
     POSITIONS.forEach(function (pos) {
       for (var i = 0; i < SQUAD_SHAPE[pos]; i++) {
-        var starter = i < XI_SHAPE[pos];
+        var starter = i < { GK: 1, DEF: 4, MID: 3, FWD: 3 }[pos];
         var o = centre[pos] + (starter ? gauss() * 3.5 : -6 + gauss() * 4);
-        squad.push(genPlayer(G, pos, o));
+        var pl = genPlayer(G, pos, o); pl.role = ROLE_SEQ[pos][i] || randomRole(pos);
+        squad.push(pl);
       }
     });
     // Each squad has one marquee player a few points above the club level.
@@ -100,44 +157,52 @@ var L = (function () {
     return squad;
   }
 
-  // ---------- squad / team strength ----------
-  function bestXI(squad) {
-    var avail = squad.filter(function (p) { return p.injured <= 0; }).slice().sort(function (a, b) { return b.ovr - a.ovr; });
-    var xi = { GK: [], DEF: [], MID: [], FWD: [] }, used = {};
-    POSITIONS.forEach(function (pos) {
-      avail.forEach(function (p) { if (p.pos === pos && xi[pos].length < XI_SHAPE[pos]) { xi[pos].push(p); used[p.id] = 1; } });
+  // ---------- line-up / team strength ----------
+  // lu = { formation, picks: [playerId per slot], auto }. Missing/injured picks are filled with the best option.
+  function defaultLineup() { return { formation: "4-3-3", picks: [], auto: true }; }
+  function resolveLineup(squad, lu) {
+    lu = lu || defaultLineup();
+    var f = FORMATIONS[lu.formation] || FORMATIONS["4-3-3"];
+    var avail = squad.filter(function (p) { return p.injured <= 0; });
+    var byId = {}; avail.forEach(function (p) { byId[p.id] = p; });
+    var slots = f.slots.map(function (r) { return { role: r, group: ROLES[r].group, p: null }; }), used = {};
+    if (!lu.auto && lu.picks) slots.forEach(function (sl, i) {
+      var p = byId[lu.picks[i]];
+      if (p && !used[p.id]) { sl.p = p; used[p.id] = 1; }
     });
-    // Fill gaps with out-of-position players (they play 8 points worse).
-    POSITIONS.forEach(function (pos) {
-      while (xi[pos].length < XI_SHAPE[pos]) {
-        var cand = avail.filter(function (p) { return !used[p.id] && p.pos !== "GK"; })[0] || avail.filter(function (p) { return !used[p.id]; })[0];
-        if (!cand) { xi[pos].push({ id: -1, name: "Youth Player", pos: pos, ovr: 45, eff: 45, ghost: true }); continue; }
-        used[cand.id] = 1;
-        xi[pos].push(cand);
-        cand.oop = pos;
-      }
+    // Fill empty slots: best (slot, player) pairs first.
+    var pairs = [];
+    slots.forEach(function (sl, i) { if (!sl.p) avail.forEach(function (p) { if (!used[p.id]) pairs.push({ i: i, p: p, e: p.ovr + familiarity(p.role || randomRole(p.pos), sl.role) }); }); });
+    pairs.sort(function (a, b) { return b.e - a.e; });
+    pairs.forEach(function (x) { if (!slots[x.i].p && !used[x.p.id]) { slots[x.i].p = x.p; used[x.p.id] = 1; } });
+    slots.forEach(function (sl) {
+      if (!sl.p) sl.p = { id: -1, name: "Youth Player", pos: sl.group, role: sl.role, ovr: 45, ghost: true };
+      sl.eff = sl.p.ovr + familiarity(sl.p.role || sl.role, sl.role);
+      sl.p.eff = sl.eff; sl.p.slotRole = sl.role;
     });
-    POSITIONS.forEach(function (pos) { xi[pos].forEach(function (p) { p.eff = p.oop === pos ? p.ovr - 8 : p.ovr; }); });
-    avail.forEach(function (p) { if (!used[p.id]) delete p.oop; });
+    squad.forEach(function (p) { if (!used[p.id]) { delete p.slotRole; delete p.eff; } });
+    return { formation: lu.formation in FORMATIONS ? lu.formation : "4-3-3", slots: slots };
+  }
+  // Backwards-compatible view: players grouped by the group of the slot they play in.
+  function bestXI(squad, lu) {
+    var res = resolveLineup(squad, lu), xi = { GK: [], DEF: [], MID: [], FWD: [], slots: res.slots, formation: res.formation };
+    res.slots.forEach(function (sl) { xi[sl.group].push(sl.p); });
     return xi;
   }
-  function avg(list) { return list.reduce(function (s, p) { return s + p.eff; }, 0) / list.length; }
 
-  function squadStrength(squad, morale) {
-    var xi = bestXI(squad);
-    var gk = avg(xi.GK), de = avg(xi.DEF), mi = avg(xi.MID), fw = avg(xi.FWD);
+  function squadStrength(squad, morale, lu) {
+    var res = resolveLineup(squad, lu), f = FORMATIONS[res.formation];
+    var an = 0, ad = 0, dn = 0, dd = 0;
+    res.slots.forEach(function (sl) { var r = ROLES[sl.role]; an += sl.eff * r.aw; ad += r.aw; dn += sl.eff * r.dw; dd += r.dw; });
     var mod = ((morale == null ? 60 : morale) - 60) / 12; // about ±4
-    return {
-      att: 0.55 * fw + 0.35 * mi + 0.10 * de + mod,
-      def: 0.45 * de + 0.25 * gk + 0.30 * mi + mod,
-      xi: xi
-    };
+    var xi = bestXI(squad, lu);
+    return { att: an / ad + f.att + mod, def: dn / dd + f.def + mod, xi: xi, slots: res.slots, formation: res.formation };
   }
 
   function clubById(G, id) { for (var i = 0; i < G.clubs.length; i++) if (G.clubs[i].id === id) return G.clubs[i]; }
 
   function strength(G, id) {
-    if (id === G.clubId) { var s = squadStrength(G.squad, G.morale); return { att: s.att, def: s.def }; }
+    if (id === G.clubId) { var s = squadStrength(G.squad, G.morale, G.lineup); return { att: s.att, def: s.def }; }
     var c = clubById(G, id), f = G.formMod[id] || 0;
     return { att: c.att + f, def: c.def + f };
   }
@@ -208,10 +273,10 @@ var L = (function () {
     return r < 0.45 ? c.stars[0] : r < 0.7 ? c.stars[1] : r < 0.85 ? c.stars[2] : "OG / Other";
   }
 
+  var SCORE_W = { ST: 6, LW: 4.5, RW: 4.5, AM: 3.5, LM: 2.5, RM: 2.5, CM: 1.8, DM: 1, LB: 0.8, RB: 0.8, CB: 0.7, GK: 0 };
   function pickScorer(G) {
-    var xi = bestXI(G.squad), pool = [];
-    var w = { FWD: 6, MID: 2.5, DEF: 0.8, GK: 0 };
-    POSITIONS.forEach(function (pos) { xi[pos].forEach(function (p) { if (!p.ghost) pool.push({ p: p, w: w[pos] * Math.max(1, p.ovr - 50) }); }); });
+    var res = resolveLineup(G.squad, G.lineup), pool = [];
+    res.slots.forEach(function (sl) { if (!sl.p.ghost && SCORE_W[sl.role]) pool.push({ p: sl.p, w: SCORE_W[sl.role] * Math.max(1, sl.eff - 50) }); });
     var total = pool.reduce(function (s, x) { return s + x.w; }, 0), r = Math.random() * total;
     for (var i = 0; i < pool.length; i++) { r -= pool[i].w; if (r <= 0) return pool[i].p; }
     return pool[0].p;
@@ -232,9 +297,9 @@ var L = (function () {
 
   function newGame(clubId, difficulty) {
     var G = {
-      version: 4, allTime: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
+      version: 5, allTime: {}, lineup: defaultLineup(), boost: { attacks: 0, oppMinus: 0 }, shopUsed: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
       nextId: 1, cc: 6, morale: 65, history: [], news: [], formMod: {},
-      facilities: { training: 1, medical: 1, stadium: 1, scouting: 1 }
+      facilities: { training: 1, medical: 1, stadium: 1, scouting: 1, academy: 1, sportsci: 1, analysis: 1 }
     };
     G.clubs = CLUBS.map(function (c) { return JSON.parse(JSON.stringify(c)); });
     G.clubs.forEach(function (c) { c.stars = [genName(), genName(), genName()]; });
@@ -299,7 +364,18 @@ var L = (function () {
       delete G.wageBase;
     }
     if (v < 4) { G.allTime = G.allTime || {}; syncAllTime(G); } // all-time stats, backfilled from the current squad
-    G.version = 4;
+    if (v < 5) { // specific positions, line-ups, club shop, new facilities
+      POSITIONS.forEach(function (pos) {
+        G.squad.filter(function (p) { return p.pos === pos && !p.role; }).sort(function (a, b) { return b.ovr - a.ovr; })
+          .forEach(function (p, i) { p.role = ROLE_SEQ[pos][i] || randomRole(pos); });
+      });
+      (G.market || []).forEach(function (p) { if (!p.role) p.role = randomRole(p.pos); });
+      G.lineup = G.lineup || defaultLineup();
+      G.boost = G.boost || { attacks: 0, oppMinus: 0 };
+      G.shopUsed = G.shopUsed || {};
+      ["academy", "sportsci", "analysis"].forEach(function (k) { if (!G.facilities[k]) G.facilities[k] = 1; });
+    }
+    G.version = 5;
     return G;
   }
 
@@ -335,8 +411,14 @@ var L = (function () {
     var nO = clamp(Math.round(2 + lo * 1.8), 2, 8);
     var events = [], mins = {};
     function freeMin() { var t; do { t = randi(2, 89); } while (mins[t]); mins[t] = 1; return t; }
-    for (var i = 0; i < nU; i++) events.push({ min: freeMin(), side: "U", p: Math.min(0.85, lu / nU) });
-    for (var j = 0; j < nO; j++) events.push({ min: freeMin(), side: "O", p: Math.min(0.85, lo / nO) });
+    var pU = Math.min(0.85, lu / nU), pO = Math.min(0.85, lo / nO);
+    // Extra chances (Analysis Room, set-piece coach) keep the same quality per attack; opposition analysis removes theirs.
+    G.boost = G.boost || { attacks: 0, oppMinus: 0 };
+    nU += FAC.extraAttacks(G.facilities.analysis || 1) + G.boost.attacks;
+    nO = Math.max(1, nO - G.boost.oppMinus);
+    G.boost = { attacks: 0, oppMinus: 0 };
+    for (var i = 0; i < nU; i++) events.push({ min: freeMin(), side: "U", p: pU });
+    for (var j = 0; j < nO; j++) events.push({ min: freeMin(), side: "O", p: pO });
     events.sort(function (a, b) { return a.min - b.min; });
     var opp = clubById(G, home ? m.a : m.h);
     return {
@@ -347,7 +429,7 @@ var L = (function () {
   }
 
   function resolveOppAttack(G, M, ev) {
-    var gk = bestXI(G.squad).GK[0];
+    var gk = bestXI(G.squad, G.lineup).GK[0];
     var goal = Math.random() < ev.p;
     var outcomes = goal ? ["GOAL"] : ["saved by " + shortName(gk.name), "blocked", "wide", "over the bar", "hits the post", "cleared off the line", "offside"];
     var res = pick(outcomes);
@@ -405,8 +487,7 @@ var L = (function () {
     G.morale = clamp(G.morale + (res === "W" ? 6 : res === "D" ? 0 : -7), 5, 100);
     G.fans = clamp(G.fans + (res === "W" ? 2 : res === "D" ? 0 : -3), 5, 100);
 
-    var xi = bestXI(G.squad), starters = [];
-    POSITIONS.forEach(function (pos) { xi[pos].forEach(function (p) { if (!p.ghost) starters.push(p); }); });
+    var starters = resolveLineup(G.squad, G.lineup).slots.map(function (sl) { return sl.p; }).filter(function (p) { return !p.ghost; });
     // recovery
     G.squad.forEach(function (p) { if (p.injured > 0) { p.injured -= FAC.recovery(G.facilities.medical); if (p.injured <= 0) { p.injured = 0; rep.notes.push(shortName(p.name) + " is back from injury."); } } });
     // XP & development
@@ -421,7 +502,7 @@ var L = (function () {
     // injuries
     var injChance = 0.022 * FAC.injuryMult(G.facilities.medical);
     starters.forEach(function (p) {
-      if (Math.random() < injChance) { p.injured = randi(1, 6); rep.injuries.push(shortName(p.name) + " injured (" + p.injured + " games)"); }
+      if (Math.random() < injChance) { p.injured = randi(1, FAC.injuryMax(G.facilities.sportsci || 1)); rep.injuries.push(shortName(p.name) + " injured (" + p.injured + " games)"); }
     });
     return rep;
   }
@@ -464,6 +545,114 @@ var L = (function () {
     G.cc -= c; G.facilities[key]++; return null;
   }
 
+  function genYouth(G, bonus) {
+    var ac = G.facilities.academy || 1, sc = G.facilities.scouting;
+    var y = genPlayer(G, pick(["DEF", "MID", "FWD", "MID", "FWD", "DEF"]), rand(55, FAC.youthTop(sc)) + FAC.youthBoost(ac) + (bonus || 0), randi(17, 18));
+    y.pot = clamp(y.ovr + randi(10, FAC.youthPot(sc)) + FAC.youthPotBoost(ac) + (bonus || 0), y.ovr, 96);
+    y.contract = 3;
+    return y;
+  }
+
+  // ---------- spending: player development ----------
+  function findP(G, id) { return G.squad.filter(function (x) { return x.id === id; })[0]; }
+  function roundKey(G) { return G.season + ":" + G.round; }
+  function trainCost(p) { return 2 + Math.max(0, Math.floor((p.ovr - 60) / 4)); }
+  function mentorCost(p) { return 6 + Math.floor(Math.max(0, p.pot - 70) / 2); }
+  function healCost(p) { return 2 * p.injured; }
+  function retrainCost(p, role) { return ROLES[role].group === ROLES[p.role].group ? 5 : 10; }
+  var PLAYER_ACTIONS = {
+    train: function (G, p) {
+      if (p.ovr >= p.pot) return "Already at full potential — try an elite mentor.";
+      if (p.trainedAt === roundKey(G)) return "Already had private coaching this round.";
+      var c = trainCost(p); if (G.cc < c) return "Not enough CC (" + c + ").";
+      G.cc -= c; p.ovr++; p.trainedAt = roundKey(G); return null;
+    },
+    mentor: function (G, p) {
+      if (p.pot >= 97) return "Potential is already maxed.";
+      if (p.mentorSeason === G.season) return "Already had an elite mentor this season.";
+      var c = mentorCost(p); if (G.cc < c) return "Not enough CC (" + c + ").";
+      G.cc -= c; p.pot = Math.min(97, p.pot + 3); p.mentorSeason = G.season; return null;
+    },
+    heal: function (G, p) {
+      if (!(p.injured > 0)) return "Not injured.";
+      var c = healCost(p); if (G.cc < c) return "Not enough CC (" + c + ").";
+      G.cc -= c; p.injured = 0; return null;
+    }
+  };
+  function playerAction(G, id, key) { var p = findP(G, id); return p ? PLAYER_ACTIONS[key](G, p) : "Player not found."; }
+  function retrain(G, id, role) {
+    var p = findP(G, id); if (!p) return "Player not found.";
+    if (!ROLES[role] || role === p.role) return "Pick a new position.";
+    if ((role === "GK") !== (p.role === "GK")) return "Goalkeepers can't be retrained to outfield positions (or vice versa).";
+    var c = retrainCost(p, role); if (G.cc < c) return "Not enough CC (" + c + ").";
+    G.cc -= c; p.role = role; p.pos = ROLES[role].group; return null;
+  }
+
+  // ---------- spending: club shop ----------
+  var SHOP = [
+    { key: "bonding",  label: "Team bonding trip",      cost: 5,  once: true, desc: "+20 morale." },
+    { key: "festival", label: "Fan festival",           cost: 4,  once: true, desc: "+15 fans." },
+    { key: "camp",     label: "Squad training camp",    cost: 8,  once: true, desc: "+3 XP for every player in the squad." },
+    { key: "setpiece", label: "Set-piece coach",        cost: 6,  desc: "+1 attacking chance in your next match (max 2 stacked)." },
+    { key: "oppo",     label: "Opposition analysis",    cost: 6,  desc: "Next opponent gets 1 fewer chance (max 2 stacked)." },
+    { key: "rescout",  label: "Re-scout transfer list", cost: 3,  desc: "Replace the transfer list with new players." },
+    { key: "starhunt", label: "Star hunt",              cost: 10, desc: "New transfer list with a guaranteed 4-5★ star." },
+    { key: "wonderkid", label: "Wonderkid search",      cost: 9,  desc: "Sign a 17-year-old prospect with high potential straight into the squad." }
+  ];
+  function shopItem(key) { return SHOP.filter(function (x) { return x.key === key; })[0]; }
+  function shopBlocked(G, key) {
+    var it = shopItem(key); G.shopUsed = G.shopUsed || {}; G.boost = G.boost || { attacks: 0, oppMinus: 0 };
+    if (G.seasonOver) return "The season is over.";
+    if (it.once && G.shopUsed[key] === roundKey(G)) return "Already done this round.";
+    if (key === "setpiece" && G.boost.attacks >= 2) return "Already at the maximum for the next match.";
+    if (key === "oppo" && G.boost.oppMinus >= 2) return "Already at the maximum for the next match.";
+    if (key === "wonderkid" && G.squad.length >= SQUAD_MAX) return "Squad is full.";
+    if (G.cc < it.cost) return "Not enough CC (" + it.cost + ").";
+    return null;
+  }
+  function buy(G, key) {
+    var err = shopBlocked(G, key); if (err) return { err: err };
+    var it = shopItem(key), msg = it.label + " done.";
+    G.cc -= it.cost; if (it.once) G.shopUsed[key] = roundKey(G);
+    if (key === "bonding") G.morale = clamp(G.morale + 20, 5, 100);
+    if (key === "festival") G.fans = clamp(G.fans + 15, 5, 100);
+    if (key === "camp") {
+      var need = FAC.xpNeed(G.facilities.training), ups = 0;
+      G.squad.forEach(function (p) { p.xp += 3; while (p.xp >= need) { p.xp -= need; if (p.ovr < p.pot) { p.ovr++; ups++; } } });
+      msg = "Training camp done: " + ups + " player" + (ups === 1 ? "" : "s") + " improved.";
+    }
+    if (key === "setpiece") G.boost.attacks++;
+    if (key === "oppo") G.boost.oppMinus++;
+    if (key === "rescout") refreshMarket(G);
+    if (key === "starhunt") {
+      refreshMarket(G);
+      var pos = pick(["DEF", "MID", "FWD", "FWD"]), st = genPlayer(G, pos, rand(86, Math.max(88, FAC.starTop(G.facilities.scouting) + 1)), randi(21, 29));
+      st.cost = costFor(st.ovr, st.age); st.contract = randi(3, 4);
+      G.market.unshift(st); msg = "Star found: " + st.name + " (" + st.role + ", " + st.ovr + ")";
+    }
+    if (key === "wonderkid") {
+      var y = genYouth(G, 4); y.pot = clamp(Math.max(y.pot, y.ovr + 22), y.ovr, 97);
+      G.squad.push(y); msg = "Signed " + y.name + " (" + y.role + ", " + y.ovr + ", potential " + y.pot + ")";
+    }
+    return { msg: msg };
+  }
+
+  // ---------- line-up editing ----------
+  function setFormation(G, f) {
+    if (!FORMATIONS[f]) return;
+    var auto = !G.lineup || G.lineup.auto;
+    G.lineup = { formation: f, picks: [], auto: true };
+    if (!auto) G.lineup = { formation: f, picks: resolveLineup(G.squad, G.lineup).slots.map(function (sl) { return sl.p.id; }), auto: false };
+  }
+  function setPick(G, slot, id) {
+    var cur = resolveLineup(G.squad, G.lineup).slots.map(function (sl) { return sl.p.id; });
+    var j = cur.indexOf(id);
+    if (j >= 0) cur[j] = cur[slot];
+    cur[slot] = id;
+    G.lineup = { formation: G.lineup.formation, picks: cur, auto: false };
+  }
+  function setAuto(G) { G.lineup = { formation: G.lineup.formation, picks: [], auto: true }; }
+
   // ---------- season end ----------
   function endSeason(G) {
     var table = sortedTable(G), pos = position(G, G.clubId);
@@ -476,7 +665,7 @@ var L = (function () {
     // Contracts: unrenewed players in their final year leave; everyone else's deal runs down a year.
     var departed = [];
     G.squad = G.squad.filter(function (p) {
-      if (p.contract <= 1) { markLeft(G, p, "Left (free)"); departed.push(shortName(p.name) + " (" + p.pos + ", " + p.ovr + ")"); return false; }
+      if (p.contract <= 1) { markLeft(G, p, "Left (free)"); departed.push(shortName(p.name) + " (" + (p.role || p.pos) + ", " + p.ovr + ")"); return false; }
       p.contract--; return true;
     });
     // Ageing, development and retirements
@@ -487,6 +676,7 @@ var L = (function () {
       if (p.age <= 21) d = randi(1, 5); else if (p.age <= 25) d = randi(0, 3); else if (p.age <= 29) d = randi(-1, 1);
       else if (p.age <= 32) d = randi(-3, 0); else d = randi(-5, -1);
       if (d > 0) d += Math.floor(Math.random() * FAC.summerBoost(G.facilities.training));
+      if (d < 0) d = Math.min(0, d + FAC.declineCut(G.facilities.sportsci || 1));
       var before = p.ovr;
       p.ovr = d > 0 ? Math.min(p.pot, p.ovr + d) : clamp(p.ovr + d, 40, 97);
       if (p.ovr !== before) changes.push(shortName(p.name) + " " + before + " > " + p.ovr);
@@ -498,10 +688,10 @@ var L = (function () {
     });
     // Youth intake
     var youth = [];
-    for (var i = 0; i < 2 && G.squad.length < SQUAD_MAX; i++) {
-      var y = genPlayer(G, pick(["DEF", "MID", "FWD", "MID", "FWD"]), rand(55, FAC.youthTop(G.facilities.scouting)), randi(17, 18));
-      y.pot = clamp(y.ovr + randi(10, FAC.youthPot(G.facilities.scouting)), y.ovr, 96);
-      y.contract = 3; G.squad.push(y); youth.push(y.name + " (" + y.pos + ", " + y.ovr + ", pot " + y.pot + ")");
+    var ac = G.facilities.academy || 1;
+    for (var i = 0; i < FAC.youthCount(ac) && G.squad.length < SQUAD_MAX; i++) {
+      var y = genYouth(G);
+      G.squad.push(y); youth.push(y.name + " (" + y.role + ", " + y.ovr + ", pot " + y.pot + ")");
     }
     // Make sure there are enough keepers / players
     while (G.squad.filter(function (p) { return p.pos === "GK"; }).length < 2) G.squad.push(genPlayer(G, "GK", rand(60, 70), randi(20, 30)));
@@ -515,7 +705,7 @@ var L = (function () {
     });
     G.morale = clamp(G.morale * 0.5 + 35, 30, 80);
     G.season++;
-    var newRank = rankOfClub(G.clubs.map(function (c) { if (c.id !== G.clubId) return c; var s = squadStrength(G.squad, 60); return { id: c.id, att: s.att, def: s.def }; }), G.clubId);
+    var newRank = rankOfClub(G.clubs.map(function (c) { if (c.id !== G.clubId) return c; var s = squadStrength(G.squad, 60, G.lineup); return { id: c.id, att: s.att, def: s.def }; }), G.clubId);
     var lastObjective = G.objective;
     G.objective = objectiveFor(newRank);
     startSeason(G);
@@ -523,7 +713,10 @@ var L = (function () {
   }
 
   return {
-    ROUNDS: ROUNDS, SQUAD_MAX: SQUAD_MAX, POSITIONS: POSITIONS, FACILITIES: FACILITIES, FAC_MAX: FAC_MAX, FAC: FAC, facEffect: facEffect,
+    ROUNDS: ROUNDS, SQUAD_MAX: SQUAD_MAX, POSITIONS: POSITIONS, ROLES: ROLES, ROLE_ORDER: ROLE_ORDER, FORMATIONS: FORMATIONS, familiarity: familiarity,
+    resolveLineup: resolveLineup, setFormation: setFormation, setPick: setPick, setAuto: setAuto,
+    SHOP: SHOP, shopBlocked: shopBlocked, buy: buy, playerAction: playerAction, retrain: retrain,
+    trainCost: trainCost, mentorCost: mentorCost, healCost: healCost, retrainCost: retrainCost, FACILITIES: FACILITIES, FAC_MAX: FAC_MAX, FAC: FAC, facEffect: facEffect,
     rand: rand, randi: randi, pick: pick, clamp: clamp, shortName: shortName, stars: stars,
     newGame: newGame, clubById: clubById, strength: strength, squadStrength: squadStrength, bestXI: bestXI,
     sortedTable: sortedTable, position: position, userFixture: userFixture, lambdas: lambdas,

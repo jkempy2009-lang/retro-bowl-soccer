@@ -152,16 +152,26 @@ var Match = (function () {
   }
 
   function setupPossession() {
-    var xi = L.bestXI(G.squad), k = M.kits, uk = M.home ? k.home : k.away, ok = M.home ? k.away : k.home;
+    var k = M.kits, uk = M.home ? k.home : k.away, ok = M.home ? k.away : k.home;
     var counter = Math.random() < 0.3;
     var sx = counter ? L.rand(34, 44) : L.rand(44, 56), sy = L.rand(22, 46);
     var att = [], def = [];
-    var mids = xi.MID, fwds = xi.FWD;
-    att.push(mkEnt(sx, sy, uk, mids[0], "carrier", mids[0].id || 3));
-    att.push(mkEnt(sx - 7, sy < 34 ? sy + 14 : sy - 14, uk, mids[1], "mid", mids[1].id || 5));
-    [14, 34, 54].forEach(function (ly, i) {
-      att.push(mkEnt(sx + (counter ? 8 : 14) + L.rand(-2, 3), ly + L.rand(-3, 3), uk, fwds[i], "fwd", fwds[i].id || i));
-      att[att.length - 1].lane = ly;
+    // Your line-up decides who attacks: the three most attacking positions make the runs,
+    // the next two (midfield first) carry and support.
+    var slots = L.resolveLineup(G.squad, G.lineup).slots.filter(function (sl) { return sl.role !== "GK"; });
+    var byAtt = slots.slice().sort(function (a, b) { return L.ROLES[b.role].aw - L.ROLES[a.role].aw; });
+    var runners = byAtt.slice(0, 3), rest = byAtt.slice(3).sort(function (a, b) { return (b.group === "MID") - (a.group === "MID") || L.ROLES[b.role].aw - L.ROLES[a.role].aw; });
+    var carrier = rest[0], support = rest[1];
+    att.push(mkEnt(sx, sy, uk, carrier.p, "carrier", carrier.p.id > 0 ? carrier.p.id : 3));
+    att.push(mkEnt(sx - 7, sy < 34 ? sy + 14 : sy - 14, uk, support.p, "mid", support.p.id > 0 ? support.p.id : 5));
+    var lanes = runners.map(function (sl) { return sl.role.charAt(0) === "L" ? 14 : sl.role.charAt(0) === "R" ? 54 : 34; });
+    // spread out runners that want the same lane (e.g. two strikers)
+    var central = lanes.filter(function (l) { return l === 34; }).length, ci = 0;
+    lanes = lanes.map(function (l) { if (l !== 34 || central < 2) return l; var spread = central === 2 ? [27, 41] : [20, 34, 48]; return spread[ci++]; });
+    runners.forEach(function (sl, i) {
+      var depth = sl.role === "AM" ? -4 : sl.group === "MID" ? -2 : 0;
+      att.push(mkEnt(sx + (counter ? 8 : 14) + depth + L.rand(-2, 3), lanes[i] + L.rand(-3, 3), uk, sl.p, "fwd", sl.p.id > 0 ? sl.p.id : i));
+      att[att.length - 1].lane = lanes[i];
     });
     var dLine = counter ? sx + 18 : 78;
     var dYs = counter ? [22, 34, 46] : [16, 28, 40, 52];
@@ -179,7 +189,7 @@ var Match = (function () {
     M.P = {
       att: att, def: def, gk: gk, carrier: att[0], counter: counter,
       ball: { x: att[0].x + 0.6, y: att[0].y, z: 0, vx: 0, vy: 0, vz: 0, owner: att[0], lastKicker: null, kickT: 0, shot: false, gkRolled: false },
-      t: 0, limit: counter ? 12 : 15, tackleT: 0, msg: null, over: false, tick: 0
+      t: 0, limit: (counter ? 12 : 15) + L.FAC.clockBonus(G.facilities.analysis || 1), tackleT: 0, msg: null, over: false, tick: 0
     };
     M.cam = { x: att[0].x + 12, y: att[0].y };
   }
@@ -467,7 +477,7 @@ var Match = (function () {
 
   function goal() {
     var P = M.P, scorer = P.ball.lastKicker ? P.ball.lastKicker.ref : null;
-    if (!scorer || scorer.ghost) scorer = L.bestXI(G.squad).FWD[0];
+    if (!scorer || scorer.ghost) scorer = L.bestXI(G.squad, G.lineup).FWD[0] || L.bestXI(G.squad, G.lineup).MID[0];
     L.recordUserGoal(G, M, M.cur, scorer);
     Snd.goal();
     P.confetti = [];

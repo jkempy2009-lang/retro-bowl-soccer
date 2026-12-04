@@ -32,6 +32,8 @@
   function ordinal(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function formHtml(f) { return '<span class="form">' + f.map(function (r) { return '<span class="' + r + '">' + r + "</span>"; }).join("") + "</span>"; }
   function club(id) { return L.clubById(G, id); }
+  function roleOf(p) { return p.role || p.pos; }
+  function badge(p) { var r = roleOf(p), g = (L.ROLES[r] || { group: p.pos }).group; return '<span class="pos ' + g + '" title="' + esc((L.ROLES[r] || {}).name || r) + '">' + r + "</span>"; }
   function contractCell(p) {
     var yrs = p.contract + (p.contract === 1 ? " yr" : " yrs");
     if (p.contract > 1) return '<td class="num">' + yrs + "</td>";
@@ -77,7 +79,7 @@
     var c = club(G.clubId), pos = L.position(G, G.clubId), st = L.squadStrength(G.squad, G.morale);
     var played = G.table[G.clubId].p;
     $("hubHead").innerHTML = crest(c) +
-      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v7</span></div>" +
+      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v8</span></div>" +
       '<div class="stat">POS<b>' + (played ? ordinal(pos) : "-") + "</b></div>" +
       '<div class="stat">RATING<b>' + starHtml(L.stars((st.att + st.def) / 2)) + "</b></div>" +
       '<div class="stat">CC<b class="gold">' + G.cc + "</b></div>" +
@@ -88,7 +90,7 @@
       b.onclick = function () { tab = b.dataset.tab; renderHub(); };
     });
     var body = $("tabBody");
-    body.innerHTML = ({ home: tabHome, squad: tabSquad, transfers: tabTransfers, facilities: tabFacilities, table: tabTable, fixtures: tabFixtures, club: tabClub })[tab]();
+    body.innerHTML = ({ home: tabHome, lineup: tabLineup, shop: tabShop, squad: tabSquad, transfers: tabTransfers, facilities: tabFacilities, table: tabTable, fixtures: tabFixtures, club: tabClub })[tab]();
     bindTab();
   }
 
@@ -134,19 +136,18 @@
   }
 
   function tabSquad() {
-    var st = L.squadStrength(G.squad, G.morale), xiIds = {};
-    L.POSITIONS.forEach(function (p) { st.xi[p].forEach(function (x) { xiIds[x.id] = true; }); });
-    var order = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
-    var list = G.squad.slice().sort(function (a, b) { return (order[a.pos] - order[b.pos]) || (b.ovr - a.ovr); });
+    var st = L.squadStrength(G.squad, G.morale, G.lineup), xiIds = {};
+    st.slots.forEach(function (sl) { xiIds[sl.p.id] = sl.role; });
+    var list = G.squad.slice().sort(function (a, b) { return (L.ROLE_ORDER.indexOf(roleOf(a)) - L.ROLE_ORDER.indexOf(roleOf(b))) || (b.ovr - a.ovr); });
     var need = L.FAC.xpNeed(G.facilities.training);
     var html = '<div class="card"><h3>SQUAD (' + G.squad.length + "/" + L.SQUAD_MAX + ")  ·  ATT " + st.att.toFixed(1) + "  ·  DEF " + st.def.toFixed(1) + "</h3>" +
-      '<p class="muted">The best XI (4-3-3) is picked automatically; <span class="xi">●</span> = starting.<br>Contracts in their final year can be renewed for CC. Unrenewed players leave for free at the end of the season.</p>' +
+      '<p class="muted"><span class="xi">●</span> = in your starting XI (set it on the LINEUP tab). Click MANAGE to coach, mentor, heal, retrain or sell a player.<br>Contracts in their final year can be renewed for CC. Unrenewed players leave for free at the end of the season.</p>' +
       "<table><tr><th></th><th>POS</th><th>NAME</th><th>RATING</th><th class='num'>OVR</th><th class='num hide-sm'>POT</th><th class='num'>AGE</th><th class='num hide-sm'>XP</th><th class='num'>GLS</th><th class='num'>CONTRACT</th><th></th></tr>";
     list.forEach(function (p) {
-      html += "<tr><td>" + (xiIds[p.id] ? '<span class="xi">●</span>' : "") + '</td><td><span class="pos ' + p.pos + '">' + p.pos + "</span></td><td>" + esc(p.name) +
-        (p.injured ? ' <span class="inj">✚' + p.injured + "</span>" : "") + (p.oop ? ' <span class="muted">(as ' + p.oop + ")</span>" : "") + "</td><td>" + starHtml(L.stars(p.ovr)) + '</td><td class="num">' + p.ovr +
+      html += "<tr><td>" + (xiIds[p.id] ? '<span class="xi">●</span>' : "") + "</td><td>" + badge(p) + "</td><td>" + esc(p.name) +
+        (p.injured ? ' <span class="inj">✚' + p.injured + "</span>" : "") + (xiIds[p.id] && xiIds[p.id] !== roleOf(p) ? ' <span class="muted">(as ' + xiIds[p.id] + ")</span>" : "") + "</td><td>" + starHtml(L.stars(p.ovr)) + '</td><td class="num">' + p.ovr +
         '</td><td class="num hide-sm">' + p.pot + '</td><td class="num">' + p.age + '</td><td class="num hide-sm">' + p.xp + "/" + need + '</td><td class="num">' + (p.seasonGoals || 0) +
-        '</td>' + contractCell(p) + '<td><button class="small warn" data-sell="' + p.id + '">SELL +' + L.sellValue(p) + "</button></td></tr>";
+        '</td>' + contractCell(p) + '<td><button class="small" data-manage="' + p.id + '">MANAGE</button></td></tr>';
     });
     return html + "</table></div>";
   }
@@ -157,7 +158,7 @@
       "<table><tr><th>POS</th><th>NAME</th><th>RATING</th><th class='num'>OVR</th><th class='num hide-sm'>POT</th><th class='num'>AGE</th><th class='num'>CONTRACT</th><th class='num'>COST</th><th></th></tr>";
     G.market.forEach(function (p) {
       var err = L.canSign(G, p), star = p.ovr >= 85;
-      html += '<tr><td><span class="pos ' + p.pos + '">' + p.pos + "</span></td><td>" + (star ? "<b class='gold'>★ " : "") + esc(p.name) + (star ? "</b>" : "") + "</td><td>" + starHtml(L.stars(p.ovr)) +
+      html += "<tr><td>" + badge(p) + "</td><td>" + (star ? "<b class='gold'>★ " : "") + esc(p.name) + (star ? "</b>" : "") + "</td><td>" + starHtml(L.stars(p.ovr)) +
         '</td><td class="num">' + p.ovr + '</td><td class="num hide-sm">' + p.pot + '</td><td class="num">' + p.age + '</td><td class="num">' + p.contract + " yrs" + '</td><td class="num gold">' + p.cost +
         ' CC</td><td><button class="small go" data-sign="' + p.id + '" ' + (err ? 'title="' + esc(err) + '"' : "") + ">SIGN</button></td></tr>";
     });
@@ -238,16 +239,100 @@
     return html + "</table></div>";
   }
 
+  // ---------- LINEUP ----------
+  function rowOf(role) { return { ST: 0, LW: 0, RW: 0, AM: 1, LM: 2, CM: 2, RM: 2, DM: 3, LB: 4, CB: 4, RB: 4, GK: 5 }[role]; }
+  function tabLineup() {
+    var st = L.squadStrength(G.squad, G.morale, G.lineup), f = L.FORMATIONS[st.formation];
+    var html = '<div class="card"><h3>FORMATION</h3><div class="formations">' + Object.keys(L.FORMATIONS).map(function (k) {
+      var F = L.FORMATIONS[k];
+      return '<button data-form="' + k + '" class="' + (k === st.formation ? "on" : "") + '" title="' + esc(F.desc) + '">' + k + '<br><span class="muted">ATT ' + (F.att >= 0 ? "+" : "") + F.att + " · DEF " + (F.def >= 0 ? "+" : "") + F.def + "</span></button>";
+    }).join("") + "</div><p class='muted'>" + esc(f.desc) + "</p>" +
+      "<p>Team: <b>ATT " + st.att.toFixed(1) + "</b> · <b>DEF " + st.def.toFixed(1) + "</b> · " +
+      (G.lineup.auto ? "<span class='good'>AUTO-PICK ON</span> (best XI chosen every match)" : "<span class='gold'>MANUAL</span> (injured players are covered automatically)") +
+      ' <button class="small" data-act="autoxi">AUTO-PICK BEST XI</button></p></div>';
+    // pitch
+    var rows = [[], [], [], [], [], []];
+    st.slots.forEach(function (sl, i) { rows[rowOf(sl.role)].push({ sl: sl, i: i }); });
+    html += '<div class="pitch">';
+    rows.forEach(function (row) {
+      if (!row.length) return;
+      html += '<div class="prow">' + row.map(function (x) {
+        var sl = x.sl, pen = L.familiarity(roleOf(sl.p), sl.role);
+        var opts = G.squad.slice().map(function (p) { return { p: p, e: p.ovr + L.familiarity(roleOf(p), sl.role) }; })
+          .sort(function (a, b) { return b.e - a.e; })
+          .map(function (o) {
+            return '<option value="' + o.p.id + '"' + (o.p.id === sl.p.id ? " selected" : "") + (o.p.injured ? " disabled" : "") + ">" +
+              esc(L.shortName(o.p.name)) + " (" + roleOf(o.p) + ") " + o.e + (o.p.injured ? " ✚inj" : "") + "</option>";
+          }).join("");
+        return '<div class="slot"><div class="srole">' + sl.role + '</div><div class="seff ' + (pen < -3 ? "bad" : pen < 0 ? "gold" : "good") + '">' + sl.eff + "</div>" +
+          '<select data-slot="' + x.i + '">' + (sl.p.ghost ? "<option>— nobody —</option>" : "") + opts + "</select></div>";
+      }).join("") + "</div>";
+    });
+    html += "</div>";
+    var inXI = {}; st.slots.forEach(function (sl) { inXI[sl.p.id] = 1; });
+    var bench = G.squad.filter(function (p) { return !inXI[p.id]; }).sort(function (a, b) { return b.ovr - a.ovr; });
+    html += '<div class="card"><h3>BENCH</h3><p class="muted">' + bench.map(function (p) { return badge(p) + " " + esc(L.shortName(p.name)) + " " + p.ovr + (p.injured ? " <span class='inj'>✚" + p.injured + "</span>" : ""); }).join(" &nbsp; ") + "</p>" +
+      "<p class='muted'>Rating shown is the player's rating in that position. Natural position: full rating · related position (e.g. CB at LB): -2 · same area: -4 · out of area: -9 · keeper swap: -25.</p></div>";
+    return html;
+  }
+
+  // ---------- CLUB SHOP ----------
+  function tabShop() {
+    G.boost = G.boost || { attacks: 0, oppMinus: 0 };
+    var html = '<div class="card"><h3>CLUB SHOP · CC: ' + G.cc + "</h3><p class='muted'>Spend coaching credits on the club. Items marked ONCE PER ROUND can be bought again after the next match." +
+      (G.boost.attacks || G.boost.oppMinus ? "<br><span class='good'>Next match: +" + G.boost.attacks + " attacks for you, -" + G.boost.oppMinus + " for the opponent.</span>" : "") + "</p>";
+    L.SHOP.forEach(function (it) {
+      var err = L.shopBlocked(G, it.key);
+      html += '<div class="card facility"><div><b>' + esc(it.label) + "</b>" + (it.once ? " <span class='muted'>· ONCE PER ROUND</span>" : "") + "<br><span class='muted'>" + esc(it.desc) + "</span>" +
+        (err ? "<br><span class='bad'>" + esc(err) + "</span>" : "") + "</div>" +
+        '<button class="gold" data-buy="' + it.key + '"' + (err ? " disabled" : "") + ">" + it.cost + " CC</button></div>";
+    });
+    html += "<p class='muted'>Player upgrades (private coaching, elite mentor, injury treatment, position retraining) are on each player's MANAGE button in the SQUAD tab.</p></div>";
+    return html;
+  }
+
+  // ---------- player management modal ----------
+  function manage(id) {
+    var p = G.squad.filter(function (x) { return x.id === id; })[0]; if (!p) { closeModal(); return; }
+    var r = roleOf(p), need = L.FAC.xpNeed(G.facilities.training);
+    var html = "<h2>" + esc(p.name) + "</h2><p>" + badge(p) + " " + esc((L.ROLES[r] || {}).name || r) + " · age " + p.age + " · " + starHtml(L.stars(p.ovr)) + "<br>OVR <b>" + p.ovr + "</b> · potential <b>" + p.pot + "</b> · XP " + p.xp + "/" + need +
+      " · contract " + p.contract + " yr" + (p.contract > 1 ? "s" : "") + (p.injured ? " · <span class='inj'>injured " + p.injured + "</span>" : "") +
+      "<br>At the club: " + (p.apps || 0) + " apps, " + (p.goals || 0) + " goals · CC: <b class='gold'>" + G.cc + "</b></p><div class='answers'>";
+    function btn(key, label, cost, note) { return '<button data-pa="' + key + '">' + label + " — <b class='gold'>" + cost + " CC</b><br><span class='muted'>" + note + "</span></button>"; }
+    html += btn("train", "PRIVATE COACHING", L.trainCost(p), "+1 OVR now (up to potential). Once per player per round.");
+    html += btn("mentor", "ELITE MENTOR", L.mentorCost(p), "+3 potential. Once per player per season.");
+    if (p.injured) html += btn("heal", "RUSH BACK FROM INJURY", L.healCost(p), "Fit for the next match.");
+    if (p.contract <= 1) html += '<button data-renewm="1">RENEW CONTRACT — <b class="gold">' + L.renewCost(p) + " CC</b><br><span class='muted'>+" + L.renewYears(p) + " years.</span></button>";
+    var retr = L.ROLE_ORDER.filter(function (x) { return x !== r && ((x === "GK") === (r === "GK")); });
+    html += "</div>" + (retr.length ? "<p><b>RETRAIN POSITION</b> <span class='muted'>(5 CC in the same area, 10 CC to another area)</span><br><select id='retrainSel'>" +
+      retr.map(function (x) { return "<option value='" + x + "'>" + x + " — " + esc(L.ROLES[x].name) + " (" + L.retrainCost(p, x) + " CC)</option>"; }).join("") +
+      "</select> <button id='retrainBtn'>RETRAIN</button></p>" : "<p class='muted'>Goalkeepers can't be retrained to outfield positions.</p>") +
+      "<p><button class='warn' id='sellBtn'>SELL FOR +" + L.sellValue(p) + " CC</button> <button id='mClose'>CLOSE</button></p>";
+    modal(html);
+    function done(err, okMsg) { if (err) toast(err); else { toast(okMsg); save(); } renderHub(); manage(id); }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pa]"), function (b) {
+      b.onclick = function () { var k = b.dataset.pa; done(L.playerAction(G, id, k), { train: "Private coaching: +1 OVR", mentor: "Elite mentor: +3 potential", heal: "Back to full fitness!" }[k]); };
+    });
+    if (document.querySelector("[data-renewm]")) document.querySelector("[data-renewm]").onclick = function () { done(L.renew(G, id), "Contract renewed!"); };
+    if ($("retrainBtn")) $("retrainBtn").onclick = function () { var role = $("retrainSel").value; done(L.retrain(G, id, role), "Retrained as " + role); };
+    $("sellBtn").onclick = function () {
+      if (!confirm("Sell " + p.name + " for " + L.sellValue(p) + " CC?")) return;
+      var err = L.sell(G, id); if (err) toast(err); else { toast(p.name + " sold."); save(); closeModal(); } renderHub();
+    };
+    $("mClose").onclick = closeModal;
+  }
+
   function bindTab() {
     var body = $("tabBody");
     Array.prototype.forEach.call(body.querySelectorAll("[data-act]"), function (b) { b.onclick = function () { act(b.dataset.act); }; });
     Array.prototype.forEach.call(body.querySelectorAll("[data-tabgo]"), function (b) { b.onclick = function () { tab = b.dataset.tabgo; renderHub(); }; });
-    Array.prototype.forEach.call(body.querySelectorAll("[data-sell]"), function (b) {
-      b.onclick = function () {
-        var p = G.squad.filter(function (x) { return x.id === +b.dataset.sell; })[0];
-        if (!confirm("Sell " + p.name + " for " + L.sellValue(p) + " CC?")) return;
-        var err = L.sell(G, p.id); if (err) toast(err); else { toast(p.name + " sold."); save(); } renderHub();
-      };
+    Array.prototype.forEach.call(body.querySelectorAll("[data-manage]"), function (b) { b.onclick = function () { manage(+b.dataset.manage); }; });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-form]"), function (b) { b.onclick = function () { L.setFormation(G, b.dataset.form); save(); renderHub(); }; });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-slot]"), function (sel) {
+      sel.onchange = function () { L.setPick(G, +sel.dataset.slot, +sel.value); save(); renderHub(); };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-buy]"), function (b) {
+      b.onclick = function () { var r = L.buy(G, b.dataset.buy); if (r.err) toast(r.err); else { toast(r.msg); save(); } renderHub(); };
     });
     Array.prototype.forEach.call(body.querySelectorAll("[data-sign]"), function (b) {
       b.onclick = function () {
@@ -289,6 +374,7 @@
       return;
     }
     if (a === "endSeason") return seasonEnd();
+    if (a === "autoxi") { L.setAuto(G); save(); renderHub(); toast("Auto-pick on: best XI every match."); return; }
     if (a === "title") { show("title"); initTitle(); return; }
     if (a === "reset") { if (confirm("Delete your save permanently?")) { localStorage.removeItem(SAVE_KEY); G = null; show("title"); initTitle(); } return; }
     if (a === "difficulty") { var o = ["easy", "normal", "hard"]; G.difficulty = o[(o.indexOf(G.difficulty) + 1) % 3]; save(); renderHub(); }
@@ -360,7 +446,7 @@
     var exp = L.expiring(G);
     if (exp.length) {
       html += "<h3 class='gold'>LAST CHANCE: EXPIRING CONTRACTS (CC: " + G.cc + ")</h3><p class='muted'>These players leave for free when you continue unless you renew them now.</p><table>" +
-        exp.map(function (p) { return '<tr><td><span class="pos ' + p.pos + '">' + p.pos + "</span></td><td>" + esc(p.name) + '</td><td class="num">' + p.ovr + '</td><td class="num">age ' + p.age + "</td>" + contractCell(p) + "</tr>"; }).join("") + "</table>";
+        exp.map(function (p) { return "<tr><td>" + badge(p) + "</td><td>" + esc(p.name) + '</td><td class="num">' + p.ovr + '</td><td class="num">age ' + p.age + "</td>" + contractCell(p) + "</tr>"; }).join("") + "</table>";
     }
     html += "<button class='big' id='mNext'>CONTINUE</button>";
     modal(html);
