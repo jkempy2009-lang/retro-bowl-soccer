@@ -232,7 +232,7 @@ var L = (function () {
 
   function newGame(clubId, difficulty) {
     var G = {
-      version: 3, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
+      version: 4, allTime: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
       nextId: 1, cc: 6, morale: 65, history: [], news: [], formMod: {},
       facilities: { training: 1, medical: 1, stadium: 1, scouting: 1 }
     };
@@ -271,12 +271,35 @@ var L = (function () {
   }
   function expiring(G) { return G.squad.filter(function (p) { return p.contract <= 1; }); }
 
-  // Upgrade older saves (wage system removed, contracts added).
+  // All-time club records: every player who has played for you in this save,
+  // kept after they are sold, released or retire.
+  function syncAllTime(G) {
+    G.allTime = G.allTime || {};
+    G.squad.forEach(function (p) {
+      if (!(p.apps > 0) && !(p.goals > 0)) return;
+      var r = G.allTime[p.id] || (G.allTime[p.id] = { name: p.name, pos: p.pos });
+      r.name = p.name; r.pos = p.pos; r.apps = p.apps || 0; r.goals = p.goals || 0; r.status = "Current";
+    });
+  }
+  function markLeft(G, p, status) {
+    syncAllTime(G);
+    var r = G.allTime[p.id]; if (r) r.status = status;
+  }
+  function allTimeList(G, key) {
+    syncAllTime(G);
+    return Object.keys(G.allTime).map(function (k) { return G.allTime[k]; })
+      .sort(function (a, b) { return (b[key] - a[key]) || (key === "goals" ? a.apps - b.apps : b.goals - a.goals); });
+  }
+
+  // Upgrade older saves step by step.
   function migrate(G) {
-    if ((G.version || 1) >= 3) return G;
-    G.squad.concat(G.market || []).forEach(function (p) { delete p.wage; if (p.contract == null) p.contract = randi(1, 4); });
-    delete G.wageBase;
-    G.version = 3;
+    var v = G.version || 1;
+    if (v < 3) { // wage system removed, contracts added
+      G.squad.concat(G.market || []).forEach(function (p) { delete p.wage; if (p.contract == null) p.contract = randi(1, 4); });
+      delete G.wageBase;
+    }
+    if (v < 4) { G.allTime = G.allTime || {}; syncAllTime(G); } // all-time stats, backfilled from the current squad
+    G.version = 4;
     return G;
   }
 
@@ -357,6 +380,7 @@ var L = (function () {
     G.fixtures[G.round].forEach(function (x) { if (!x.played) simMatch(G, x); });
     var res = M.us > M.them ? "W" : M.us < M.them ? "L" : "D";
     var report = afterMatch(G, res, M.home);
+    syncAllTime(G);
     report.result = res; report.us = M.us; report.them = M.them; report.opp = M.opp; report.home = M.home;
     report.roundResults = G.fixtures[G.round];
     report.round = G.round + 1;
@@ -429,6 +453,7 @@ var L = (function () {
     var p = G.squad.filter(function (x) { return x.id === id; })[0];
     if (p.pos === "GK" && G.squad.filter(function (x) { return x.pos === "GK"; }).length <= 1) return "You need a goalkeeper.";
     G.cc += sellValue(p);
+    markLeft(G, p, "Sold");
     G.squad = G.squad.filter(function (x) { return x.id !== id; });
     return null;
   }
@@ -451,7 +476,7 @@ var L = (function () {
     // Contracts: unrenewed players in their final year leave; everyone else's deal runs down a year.
     var departed = [];
     G.squad = G.squad.filter(function (p) {
-      if (p.contract <= 1) { departed.push(shortName(p.name) + " (" + p.pos + ", " + p.ovr + ")"); return false; }
+      if (p.contract <= 1) { markLeft(G, p, "Left (free)"); departed.push(shortName(p.name) + " (" + p.pos + ", " + p.ovr + ")"); return false; }
       p.contract--; return true;
     });
     // Ageing, development and retirements
@@ -468,7 +493,7 @@ var L = (function () {
       p.injured = 0; p.xp = 0;
     });
     G.squad = G.squad.filter(function (p) {
-      if (p.age >= 34 && Math.random() < 0.35 + (p.age - 34) * 0.2) { retired.push(shortName(p.name)); return false; }
+      if (p.age >= 34 && Math.random() < 0.35 + (p.age - 34) * 0.2) { markLeft(G, p, "Retired"); retired.push(shortName(p.name)); return false; }
       return true;
     });
     // Youth intake
@@ -504,7 +529,7 @@ var L = (function () {
     sortedTable: sortedTable, position: position, userFixture: userFixture, lambdas: lambdas,
     prepareMatch: prepareMatch, resolveOppAttack: resolveOppAttack, simUserAttack: simUserAttack,
     recordUserGoal: recordUserGoal, finishMatch: finishMatch, applyPress: applyPress,
-    renew: renew, renewCost: renewCost, renewYears: renewYears, expiring: expiring, migrate: migrate, canSign: canSign, sign: sign, sell: sell, sellValue: sellValue,
+    renew: renew, allTimeList: allTimeList, renewCost: renewCost, renewYears: renewYears, expiring: expiring, migrate: migrate, canSign: canSign, sign: sign, sell: sell, sellValue: sellValue,
     upgrade: upgrade, upgradeCost: upgradeCost, endSeason: endSeason, simMatch: simMatch,
     expectedGoals: expectedGoals, costFor: costFor
   };

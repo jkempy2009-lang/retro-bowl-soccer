@@ -77,7 +77,7 @@
     var c = club(G.clubId), pos = L.position(G, G.clubId), st = L.squadStrength(G.squad, G.morale);
     var played = G.table[G.clubId].p;
     $("hubHead").innerHTML = crest(c) +
-      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v6</span></div>" +
+      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v7</span></div>" +
       '<div class="stat">POS<b>' + (played ? ordinal(pos) : "-") + "</b></div>" +
       '<div class="stat">RATING<b>' + starHtml(L.stars((st.att + st.def) / 2)) + "</b></div>" +
       '<div class="stat">CC<b class="gold">' + G.cc + "</b></div>" +
@@ -214,14 +214,28 @@
   }
 
   function tabClub() {
-    var top = G.squad.slice().sort(function (a, b) { return (b.goals || 0) - (a.goals || 0); }).slice(0, 5);
     var html = '<div class="row"><div class="card"><h3>CLUB RECORDS</h3>' + (G.history.length ? "<table><tr><th>SEASON</th><th>POS</th><th class='num'>PTS</th><th>CHAMPIONS</th><th class='hide-sm'>TOP SCORER</th></tr>" + G.history.map(function (h) {
       return "<tr><td>" + h.season + "-" + String(h.season + 1).slice(2) + "</td><td>" + ordinal(h.pos) + '</td><td class="num">' + h.pts + "</td><td>" + esc(club(h.champion).name) + '</td><td class="hide-sm">' + esc(h.topScorer) + "</td></tr>";
     }).join("") + "</table>" : "<p class='muted'>No completed seasons yet.</p>") + "</div>";
-    html += '<div class="card"><h3>ALL-TIME TOP SCORERS (CURRENT SQUAD)</h3><table>' + top.map(function (p) { return "<tr><td>" + esc(p.name) + '</td><td class="num">' + (p.goals || 0) + " goals</td><td class='num'>" + (p.apps || 0) + " apps</td></tr>"; }).join("") + "</table></div></div>";
+    html += "</div>" + allTimeCard("goals", "ALL-TIME TOP SCORERS") + allTimeCard("apps", "ALL-TIME MOST APPEARANCES");
     html += '<div class="card"><h3>SETTINGS</h3><p class="muted">Difficulty: ' + G.difficulty.toUpperCase() + "</p>" +
       '<button data-act="difficulty">CHANGE DIFFICULTY</button><button data-act="title">TITLE SCREEN</button><button class="warn" data-act="reset">DELETE SAVE</button></div>';
     return html;
+  }
+
+  function allTimeCard(key, title) {
+    var list = L.allTimeList(G, key).filter(function (r) { return r[key] > 0; }).slice(0, 15);
+    var html = '<div class="card"><h3>' + title + ' <span class="muted">(whole save, incl. players who have left)</span></h3>';
+    if (!list.length) return html + "<p class='muted'>No matches played yet.</p></div>";
+    html += "<table><tr><th>#</th><th>NAME</th><th>POS</th><th class='num'>" + (key === "goals" ? "GOALS" : "APPS") + "</th><th class='num'>" + (key === "goals" ? "APPS" : "GOALS") +
+      "</th><th class='num hide-sm'>G/GAME</th><th>STATUS</th></tr>";
+    list.forEach(function (r, i) {
+      var cur = r.status === "Current";
+      html += '<tr class="' + (cur ? "" : "") + '"><td>' + (i + 1) + "</td><td>" + (cur ? "" : "<span class='muted'>") + esc(r.name) + (cur ? "" : "</span>") + '</td><td><span class="pos ' + r.pos + '">' + r.pos + "</span></td>" +
+        '<td class="num"><b>' + r[key] + '</b></td><td class="num">' + r[key === "goals" ? "apps" : "goals"] + '</td><td class="num hide-sm">' + (r.apps ? (r.goals / r.apps).toFixed(2) : "-") +
+        "</td><td class='" + (cur ? "good" : "muted") + "'>" + esc(r.status) + "</td></tr>";
+    });
+    return html + "</table></div>";
   }
 
   function bindTab() {

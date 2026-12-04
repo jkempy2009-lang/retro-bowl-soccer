@@ -27,6 +27,7 @@ Open `index.html` in a browser, or serve the folder with any static host (GitHub
   - Players get injured, age, and retire.
   - The academy sends up youth players each summer.
   - Morale and fans react to results and press-conference answers, and morale affects team strength.
+- **All-time stats:** the Club tab lists your all-time top scorers and most appearances for the whole save. That includes players who have since been sold, left on a free or retired, each with a status. Saves from before this feature are filled in from the current squad's records.
 - **Board:** each season has an objective based on squad strength. Miss it badly and you're sacked.
 
 ## Team strength
