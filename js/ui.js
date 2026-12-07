@@ -80,7 +80,7 @@
     var c = club(G.clubId), pos = L.position(G, G.clubId), st = L.strength(G, G.clubId);
     var played = G.table[G.clubId].p;
     $("hubHead").innerHTML = crest(c) +
-      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v10</span></div>" +
+      '<div class="ttl">' + esc(c.name).toUpperCase() + '<br><span class="muted">' + G.season + "-" + String(G.season + 1).slice(2) + " · Round " + Math.min(G.round + 1, 38) + "/38 · build v11</span></div>" +
       '<div class="stat">POS<b>' + (played ? ordinal(pos) : "-") + "</b></div>" +
       '<div class="stat">RATING<b>' + starHtml(L.stars((st.att + st.def) / 2)) + "</b></div>" +
       '<div class="stat">CC<b class="gold">' + G.cc + "</b></div>" +
@@ -322,7 +322,10 @@
     var r = roleOf(p), need = L.FAC.xpNeed(G.facilities.training);
     var html = "<h2>" + esc(p.name) + "</h2><p>" + badge(p) + " " + esc((L.ROLES[r] || {}).name || r) + " · age " + p.age + " · " + starHtml(L.stars(p.ovr)) + "<br>OVR <b>" + p.ovr + "</b> · potential <b>" + p.pot + "</b> · XP " + p.xp + "/" + need +
       " · contract " + p.contract + " yr" + (p.contract > 1 ? "s" : "") + (p.injured ? " · <span class='inj'>injured " + p.injured + "</span>" : "") +
-      "<br>At the club: " + (p.apps || 0) + " apps, " + (p.goals || 0) + " goals · CC: <b class='gold'>" + G.cc + "</b></p><div class='answers'>";
+      "<br>At the club: " + (p.apps || 0) + " apps, " + (p.goals || 0) + " goals · CC: <b class='gold'>" + G.cc + "</b>" +
+      (p.age >= 34 ? "<br><span class='" + (L.retireChance(Object.assign({}, p, { age: p.age + 1 })) > 0.4 ? "bad" : "muted") + "'>Retirement risk this summer: " +
+        Math.round(L.retireChance(Object.assign({}, p, { age: p.age + 1 })) * 100) + "% (age, form vs career best " + Math.max(p.peak || p.ovr, p.ovr) + ", minutes played)</span>" : "") +
+      "</p><div class='answers'>";
     function btn(key, label, cost, note) { return '<button data-pa="' + key + '">' + label + " — <b class='gold'>" + cost + " CC</b><br><span class='muted'>" + note + "</span></button>"; }
     html += btn("train", "PRIVATE COACHING", L.trainCost(p), "+1 OVR now (up to potential). Once per player per round.");
     html += btn("mentor", "ELITE MENTOR", L.mentorCost(p), "+3 potential. Once per player per season.");

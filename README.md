@@ -37,6 +37,7 @@ Open `index.html` in a browser, or serve the folder with any static host (GitHub
 - **Elite facilities:** every facility goes up to level 20. Levels 11–20 are elite tiers that keep improving each effect, with diminishing returns and caps, and cost more. There are 49 specialist upgrades: 28 elite projects unlock at levels 12 and 18, such as the AI Match Engine, Stadium Naming Rights and the Global Streaming Deal.
 - **Manager (MANAGER tab):** six coaching skills from level 0 to 10: Tactics, Motivation, Negotiation, Youth Development, Man-Management and Set-Piece Coaching. Your manager rating goes from ROOKIE to LEGENDARY.
 - **Player traits (MANAGE):** each player can learn up to 3 of 10 traits: Speedster, Clinical Finisher, Playmaker, Rock, Engine, Leader, Iron Man, Versatile, Shot-Stopper (goalkeepers only) and Set-Piece Specialist. Traits affect slot ratings, team strength, simulated chances and the playable attacks, and each extra trait costs 50% more.
+- **Retirement:** nobody retires before 35. From 35, the chance depends on form: how far a player has fallen from his career-best rating, how much he played last season and whether he's still good enough for the top level. Elite players who are still starting can play on into their late 30s, especially with Sports Science investment, while fading bench players retire quickly. Each veteran's MANAGE window shows his retirement risk for the coming summer.
 - **Board:** each season has an objective based on squad strength. Miss it badly and you're sacked.
 
 ## Team strength

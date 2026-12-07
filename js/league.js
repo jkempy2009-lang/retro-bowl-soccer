@@ -471,7 +471,7 @@ var L = (function () {
 
   function newGame(clubId, difficulty) {
     var G = {
-      version: 7, manager: {}, allTime: {}, lineup: defaultLineup(), boost: { attacks: 0, oppMinus: 0 }, shopUsed: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
+      version: 8, manager: {}, allTime: {}, lineup: defaultLineup(), boost: { attacks: 0, oppMinus: 0 }, shopUsed: {}, season: 2026, round: 0, clubId: clubId, difficulty: difficulty || "normal",
       nextId: 1, cc: 6, morale: 65, history: [], news: [], formMod: {},
       facilities: {}, perks: {}
     };
@@ -555,7 +555,8 @@ var L = (function () {
       G.perks = G.perks || {};
     }
     if (v < 7) { G.manager = G.manager || {}; G.squad.forEach(function (p) { p.traits = p.traits || []; }); }
-    G.version = 7;
+    if (v < 8) G.squad.forEach(function (p) { if (p.peak == null) p.peak = p.age >= 30 ? Math.max(p.ovr, p.pot) : p.ovr; }); // career-best rating for form-based retirement
+    G.version = 8;
     return G;
   }
 
@@ -857,6 +858,20 @@ var L = (function () {
   }
   function setAuto(G) { G.lineup = { formation: G.lineup.formation, picks: [], auto: true }; }
 
+  // ---------- retirement ----------
+  // Nobody retires before 35. From 35 it depends on form: how far a player has fallen from his peak,
+  // how much he played last season and whether he is still elite. Top players can go on into their late 30s.
+  function retireChance(p) {
+    if (p.age < 35) return 0;
+    var peak = Math.max(p.peak || p.ovr, p.ovr), apps = (p.seasonApps || 0) / ROUNDS;
+    var c = 0.06 + (p.age - 35) * 0.07          // age pressure
+      + Math.max(0, peak - p.ovr) * 0.025       // decline from his best
+      + Math.max(0, 0.5 - apps) * 0.5           // barely playing
+      - Math.max(0, p.ovr - 78) * 0.025;        // still good enough to play at the top
+    if (p.age >= 40) c += (p.age - 39) * 0.2;   // the body gives out eventually
+    return clamp(c, 0.02, 0.97);
+  }
+
   // ---------- season end ----------
   function endSeason(G) {
     var table = sortedTable(G), pos = position(G, G.clubId);
@@ -875,6 +890,7 @@ var L = (function () {
     // Ageing, development and retirements
     var changes = [], retired = [];
     G.squad.forEach(function (p) {
+      p.peak = Math.max(p.peak || p.ovr, p.ovr);
       p.age++;
       var d;
       if (p.age <= 21) d = randi(1, 5); else if (p.age <= 25) d = randi(0, 3); else if (p.age <= 29) d = randi(-1, 1);
@@ -886,10 +902,11 @@ var L = (function () {
       var before = p.ovr;
       p.ovr = d > 0 ? Math.min(p.pot, p.ovr + d) : clamp(p.ovr + d, 40, 97);
       if (p.ovr !== before) changes.push(shortName(p.name) + " " + before + " > " + p.ovr);
+      p.peak = Math.max(p.peak, p.ovr);
       p.injured = 0; p.xp = 0;
     });
     G.squad = G.squad.filter(function (p) {
-      if (p.age >= 34 && Math.random() < 0.35 + (p.age - 34) * 0.2) { markLeft(G, p, "Retired"); retired.push(shortName(p.name)); return false; }
+      if (Math.random() < retireChance(p)) { markLeft(G, p, "Retired"); retired.push(shortName(p.name) + " (age " + p.age + ", " + p.ovr + " OVR)"); return false; }
       return true;
     });
     // Youth intake
@@ -919,7 +936,7 @@ var L = (function () {
   }
 
   return {
-    MANAGER_SKILLS: MANAGER_SKILLS, MGR_MAX: MGR_MAX, mgr: mgr, mgrCost: mgrCost, mgrUpgrade: mgrUpgrade, managerRating: managerRating,
+    retireChance: retireChance, MANAGER_SKILLS: MANAGER_SKILLS, MGR_MAX: MGR_MAX, mgr: mgr, mgrCost: mgrCost, mgrUpgrade: mgrUpgrade, managerRating: managerRating,
     TRAITS: TRAITS, MAX_TRAITS: MAX_TRAITS, hasT: hasT, traitCost: traitCost, traitBlocked: traitBlocked, learnTrait: learnTrait, slotEff: slotEff, pe: pe,
     FAC_GROUPS: FAC_GROUPS, PERKS: PERKS, perk: perk, perkBlocked: perkBlocked, buyPerk: buyPerk, pressChance: pressChance, signCost: signCost,
     ROUNDS: ROUNDS, SQUAD_MAX: SQUAD_MAX, POSITIONS: POSITIONS, ROLES: ROLES, ROLE_ORDER: ROLE_ORDER, FORMATIONS: FORMATIONS, familiarity: familiarity,
